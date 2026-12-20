@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Install the preview · EvictLib</title>
+<meta name="description" content="Install the EvictLib preview on your iPhone from a Mac or Windows PC, or build it with Xcode, until it arrives on the App Store.">
+<meta name="robots" content="noindex, follow">
+<link rel="canonical" href="https://vassilidev.github.io/EvictLib/install/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="EvictLib">
+<meta property="og:url" content="https://vassilidev.github.io/EvictLib/install/">
+<meta property="og:title" content="Install the preview · EvictLib">
+<meta property="og:description" content="Install the EvictLib preview on your iPhone from a Mac or Windows PC, or build it with Xcode, until it arrives on the App Store.">
+<meta property="og:image" content="https://vassilidev.github.io/EvictLib/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../icon.png">
+<link rel="apple-touch-icon" href="../icon.png">
+<link rel="stylesheet" href="../site.css">
+<style>
+  .install { margin-top: clamp(40px, 6vw, 72px); }
+  .split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(40px, 6vw, 112px); align-items: start; }
+  @media (max-width: 900px) { .split { grid-template-columns: 1fr; } }
+  .explain { font-size: 17px; line-height: 1.5; max-width: 52ch; text-wrap: pretty; }
+  .explain + .explain { margin-top: 10px; }
+  .explain.need { color: var(--label-2); font-size: 16px; }
+  .seg { position: relative; display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 2px; margin: 30px 0 18px; border-radius: 10px; background: var(--fill); }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg label { min-height: 36px; padding: 0 20px; display: grid; place-items: center; border-radius: 8px; font-size: 15px; font-weight: 500; cursor: pointer; transition: background-color .2s, box-shadow .2s; }
+  .seg input:checked + label { background: var(--seg-on); font-weight: 600; box-shadow: 0 3px 8px rgba(0, 0, 0, .12), 0 3px 1px rgba(0, 0, 0, .04); }
+  .seg input:focus-visible + label { outline: 3px solid color-mix(in srgb, var(--blue) 70%, transparent); outline-offset: 1px; }
+  .install:has(#p-xcode:checked) #panel-side, .install:not(:has(#p-xcode:checked)) #panel-xcode { display: none; }
+  @media (max-width: 640px) { .seg { display: grid; width: 100%; } }
+  .later h2 { font-size: 22px; letter-spacing: -.015em; margin: 0 0 14px 4px; }
+  .fine { margin: 18px 4px 0; font-size: 15px; line-height: 1.5; color: var(--label-2); max-width: 60ch; }
+  .fine b { color: var(--label); font-weight: 600; }
+</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-gh" viewBox="0 0 16 16"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></symbol>
+</svg>
+
+<header class="nav">
+  <a class="brand" href="../" aria-label="EvictLib home"><img src="../icon.png" alt="" width="30" height="30">EvictLib</a>
+  <nav aria-label="Main">
+    <a class="hide-s" href="../#features">Features</a>
+    <a class="hide-s" href="../privacy/">Privacy</a>
+    <a class="hide-s" href="../support/">Support</a>
+    <a class="btn gh" href="https://github.com/vassilidev/EvictLib" aria-label="EvictLib on GitHub"><svg class="mark" aria-hidden="true"><use href="#i-gh"/></svg><span class="hide-s">GitHub</span></a>
+    <a class="btn" href="../#get">Get EvictLib</a>
+  </nav>
+</header>
+
+<main class="page" id="content">
+  <header>
+    <h1>Install the preview.</h1>
+    <p class="lede">EvictLib is coming to the App Store. Until then, you can install the preview yourself, once, from a computer.</p>
+  </header>
+
+  <div class="install">
+    <div class="split">
+      <div>
+        <p class="explain"><b>Why a computer?</b> The preview comes as a file, <b>EvictLib.ipa</b>, and an iPhone can’t open it by itself. <a href="https://sideloadly.io">Sideloadly</a>, a free app for Mac and Windows, signs it with your Apple ID and puts it on your iPhone through the cable.</p>
+        <p class="explain need">You need an iPhone on iOS 17 or later, a Mac or Windows PC, a USB cable and your Apple ID.</p>
+        <div class="seg" role="radiogroup" aria-label="How to install">
+          <input type="radio" name="path" id="p-side" checked><label for="p-side">Mac or Windows</label>
+          <input type="radio" name="path" id="p-xcode"><label for="p-xcode">Build with Xcode</label>
+        </div>
+        <ol class="group" id="panel-side">
+          <li><span class="step">1</span><div><b>Download the preview</b><span class="d">One file, about 1.5 MB.</span><a class="btn" href="https://github.com/vassilidev/EvictLib/releases/latest/download/EvictLib.ipa"><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg>EvictLib.ipa</a></div></li>
+          <li><span class="step">2</span><div><b>Install Sideloadly</b><span class="d">Free, from <a href="https://sideloadly.io">sideloadly.io</a>. On Windows, also install iTunes from apple.com.</span></div></li>
+          <li><span class="step">3</span><div><b>Plug in your iPhone</b><span class="d">Unlock it and tap Trust if it asks.</span></div></li>
+          <li><span class="step">4</span><div><b>Drop the file and click Start</b><span class="d">Drag EvictLib.ipa into Sideloadly, type your Apple ID email, click Start and sign in when asked.</span></div></li>
+        </ol>
+        <ol class="group" id="panel-xcode">
+          <li><span class="step">1</span><div><b>Clone and open</b><span class="d"><code>git clone https://github.com/vassilidev/EvictLib.git</code> then open <code>EvictLib.xcodeproj</code>.</span></div></li>
+          <li><span class="step">2</span><div><b>Sign with your Apple ID</b><span class="d">Target EvictLib › Signing &amp; Capabilities: pick your team and set a unique bundle identifier.</span></div></li>
+          <li><span class="step">3</span><div><b>Run on your iPhone</b><span class="d">Select it as the destination and press ⌘R.</span></div></li>
+        </ol>
+      </div>
+      <div class="later">
+        <h2>Then, on your iPhone</h2>
+        <ol class="group">
+          <li><span class="step">1</span><div><b>Turn on Developer Mode</b><span class="d">Settings › Privacy &amp; Security › Developer Mode. The iPhone restarts; tap Turn On.</span></div></li>
+          <li><span class="step">2</span><div><b>Trust your Apple ID</b><span class="d">Settings › General › VPN &amp; Device Management › your Apple ID › Trust.</span></div></li>
+          <li><span class="step">3</span><div><b>Open EvictLib</b><span class="d">Allow Full Access to Photos, then start with Largest Items.</span></div></li>
+        </ol>
+        <p class="fine"><b>Every 7 days:</b> with a free Apple ID, Apple makes the app stop opening after a week. Plug in and click Start again in Sideloadly to renew it. Your photos are never affected. The App Store version won’t need any of this.</p>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="row">
+    <span>EvictLib, made by <a class="me" href="https://github.com/vassilidev">Vassili JOFFROY</a> · © 2026 TFA The Forge Agency</span>
+    <nav aria-label="Legal"><a href="../privacy/">Privacy</a><a href="../support/">Support</a><a href="../legal/">Legal notice</a><a href="https://github.com/vassilidev/EvictLib/blob/main/LICENSE">MIT License</a></nav>
+  </div>
+  <div class="row"><p class="tm">Apple, the Apple logo and iPhone are trademarks of Apple Inc., registered in the U.S. and other countries and regions. App Store is a service mark of Apple Inc. EvictLib is not affiliated with Apple.</p></div>
+</footer>
+</body>
+</html>

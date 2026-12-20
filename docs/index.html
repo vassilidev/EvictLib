@@ -3,24 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>EvictLib · Free up iCloud Photos space on your iPhone</title>
-<meta name="description" content="Free up iCloud Photos space on your iPhone: largest items first, similar photos and bursts, HEVC and HEIC compression, swipe sorting. Free and open source, no subscription, nothing leaves your phone.">
+<title>EvictLib · Free up photo storage on your iPhone</title>
+<meta name="description" content="See what takes the most space in your photo library and get it back in a few taps: largest items, similar photos, compression, swipe sorting. No account, nothing leaves your iPhone. Coming soon to the App Store.">
 <meta name="author" content="Vassili JOFFROY">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <link rel="canonical" href="https://vassilidev.github.io/EvictLib/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="EvictLib">
 <meta property="og:url" content="https://vassilidev.github.io/EvictLib/">
-<meta property="og:title" content="EvictLib · Free up iCloud Photos space on your iPhone">
-<meta property="og:description" content="148 GB of photos down to 108 in one session. Biggest items first, no subscription, nothing leaves your iPhone.">
+<meta property="og:title" content="EvictLib · Free up photo storage on your iPhone">
+<meta property="og:description" content="148 GB of photos down to 108 in one session. Biggest items first, nothing leaves your iPhone. Coming soon to the App Store.">
 <meta property="og:image" content="https://vassilidev.github.io/EvictLib/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="EvictLib: 148 to 108 GB of photos, 40 GB of iCloud freed">
+<meta property="og:image:alt" content="EvictLib: 148 to 108 GB of photos, 40 GB freed">
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="EvictLib · Free up iCloud Photos space on your iPhone">
-<meta name="twitter:description" content="148 GB of photos down to 108 in one session. Biggest items first, no subscription, nothing leaves your iPhone.">
+<meta name="twitter:title" content="EvictLib · Free up photo storage on your iPhone">
+<meta name="twitter:description" content="148 GB of photos down to 108 in one session. Biggest items first, nothing leaves your iPhone. Coming soon to the App Store.">
 <meta name="twitter:image" content="https://vassilidev.github.io/EvictLib/og.png">
 <meta name="apple-mobile-web-app-title" content="EvictLib">
 <script type="application/ld+json">
@@ -28,18 +28,18 @@
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   "name": "EvictLib",
-  "description": "Free up iCloud Photos space on your iPhone: largest items first, similar photos and bursts, HEVC and HEIC compression, swipe sorting. Free and open source, no subscription, nothing leaves your phone.",
+  "description": "See what takes the most space in your photo library and get it back in a few taps: largest items, similar photos, compression, swipe sorting. No account, nothing leaves your iPhone.",
   "url": "https://vassilidev.github.io/EvictLib/",
   "image": "https://vassilidev.github.io/EvictLib/og.png",
   "screenshot": ["https://vassilidev.github.io/EvictLib/home-light.jpg", "https://vassilidev.github.io/EvictLib/swipe-dark.jpg", "https://vassilidev.github.io/EvictLib/home-dark.jpg"],
-  "applicationCategory": "UtilitiesApplication",
-  "operatingSystem": "iOS 17 or later",
-  "downloadUrl": "https://github.com/vassilidev/EvictLib/releases/latest/download/EvictLib.ipa",
+  "applicationCategory": "MultimediaApplication",
+  "operatingSystem": "iOS 17.0 or later",
   "softwareVersion": "1.0",
-  "license": "https://opensource.org/licenses/MIT",
+  "inLanguage": "en",
   "isAccessibleForFree": true,
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
   "author": { "@type": "Person", "name": "Vassili JOFFROY", "url": "https://github.com/vassilidev" },
+  "publisher": { "@type": "Organization", "name": "TFA The Forge Agency" },
   "sameAs": ["https://github.com/vassilidev/EvictLib"]
 }
 </script>
@@ -47,162 +47,106 @@
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="site.css">
 <script>document.documentElement.classList.add('js')</script>
 <style>
-  :root {
-    color-scheme: light dark;
-    --bg: #F2F2F7; --surface: #FFFFFF; --label: #000000; --label-2: #6C6C70; --label-3: #AEAEB2; --label-dim: #8A8A8E;
-    --sep: rgba(60, 60, 67, .18); --track: #E3E3E8; --fill: rgba(118, 118, 128, .12); --seg-on: #FFFFFF;
-    --blue: #007AFF; --red: #FF3B30; --green: #248A3D; --pink: #FF2D55; --yellow: #FFCC00; --orange: #FF9500; --mint: #34C759; --gray: #A1A1A6;
-    --band: #000000;
-    --nav: rgba(242, 242, 247, .78);
-    --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, "Segoe UI", Roboto, sans-serif;
-    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-    --ease: cubic-bezier(.16, 1, .3, 1);
-    --gutter: clamp(16px, 4.4vw, 64px);
+  /* Hero: the pitch and the badge first, the meter beside it, one screen tall */
+  .hero {
+    min-height: 100vh; min-height: 100svh; max-width: 1440px; margin: 0 auto;
+    padding: calc(52px + clamp(28px, 6svh, 72px)) var(--gutter) clamp(28px, 6svh, 64px);
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 540px); gap: clamp(40px, 6vw, 112px); align-items: center;
   }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #000000; --surface: #1C1C1E; --label: #FFFFFF; --label-2: #AEAEB2; --label-3: #636366; --label-dim: #6E6E73;
-      --sep: rgba(84, 84, 88, .55); --track: #1C1C1E; --fill: rgba(118, 118, 128, .24); --seg-on: #636366;
-      --blue: #0A84FF; --red: #FF453A; --green: #30D158; --pink: #FF375F; --yellow: #FFD60A; --orange: #FF9F0A; --mint: #30D158; --gray: #636366;
-      --band: #1C1C1E;
-      --nav: rgba(0, 0, 0, .72);
-    }
-  }
+  .pitch h1 { font-size: clamp(2.75rem, min(5.6vw, 9svh), 5.25rem); line-height: 1.02; letter-spacing: -.035em; font-weight: 700; text-wrap: balance; max-width: 11ch; }
+  .pitch .sub { margin-top: clamp(16px, 2.6svh, 26px); font-size: clamp(1.1875rem, 1.6vw, 1.5rem); line-height: 1.38; color: var(--label-2); font-weight: 500; max-width: 30ch; text-wrap: pretty; }
+  .pitch .store { margin-top: clamp(28px, 5svh, 48px); }
 
-  * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; scroll-padding-top: 64px; scrollbar-color: var(--label-3) transparent; }
-  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
-  body {
-    margin: 0; background: var(--bg); color: var(--label); font: 17px/1.47 var(--font);
-    -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; caret-color: var(--blue); accent-color: var(--blue);
+  /* The meter: a storage card like the app's own, draining as each tool runs */
+  .meter {
+    --track: #E9E9EE;
+    background: var(--surface); border-radius: 28px; padding: clamp(20px, 2.4vw, 30px);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 30px 60px -36px rgba(0, 0, 0, .3);
   }
-  ::selection { background: color-mix(in srgb, var(--blue) 28%, transparent); }
-  a { color: var(--blue); text-decoration: none; }
-  a:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
-  :focus-visible { outline: 3px solid color-mix(in srgb, var(--blue) 70%, transparent); outline-offset: 3px; border-radius: 6px; }
-  h1, h2, h3, p { margin: 0; }
-  h2 { font-size: clamp(2.5rem, 5.6vw, 5rem); line-height: 1.02; letter-spacing: -.035em; font-weight: 700; text-wrap: balance; }
-  .lede { font-size: clamp(1.1875rem, 1.6vw, 1.5rem); line-height: 1.38; color: var(--label-2); font-weight: 500; max-width: 34ch; text-wrap: pretty; }
-  .icon { width: 1em; height: 1em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .num { font-variant-numeric: tabular-nums; }
-
-  /* Buttons */
-  .btn {
-    display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 0 26px;
-    border-radius: 999px; font: 600 17px/1 var(--font); white-space: nowrap; background: var(--blue); color: #fff;
-    transition: transform .2s var(--ease), background-color .2s;
-  }
-  .btn:hover { text-decoration: none; background: color-mix(in srgb, var(--blue) 86%, #000); }
-  .btn:active { transform: scale(.97); }
-  .btn.plain { background: var(--fill); color: var(--blue); }
-  .btn.plain:hover { background: color-mix(in srgb, var(--fill) 100%, var(--blue) 10%); }
-  .btn .icon { font-size: 20px; }
-  .mark { width: 1.15em; height: 1.15em; flex: none; fill: currentColor; }
-  .btn.gh { background: var(--label); color: var(--bg); }
-  .btn.gh:hover { background: color-mix(in srgb, var(--label) 82%, var(--bg)); }
-  .nav .btn.gh { gap: 7px; }
-  @media (max-width: 640px) { .nav .btn.gh { padding: 0 9px; } }
-
-  /* Nav */
-  .nav {
-    position: fixed; inset: 0 0 auto; z-index: 10; height: 52px; padding: 0 var(--gutter);
-    display: flex; align-items: center; justify-content: space-between;
-    background: var(--nav); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
-    border-bottom: .5px solid var(--sep);
-  }
-  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 19px; color: var(--label); letter-spacing: -.01em; }
-  .brand:hover { text-decoration: none; }
-  .brand img { width: 30px; height: 30px; border-radius: 7px; }
-  .nav nav { display: flex; align-items: center; gap: clamp(16px, 2.4vw, 32px); font-size: 15px; }
-  .nav nav a:not(.btn) { color: var(--label-2); }
-  .nav nav a:not(.btn):hover { color: var(--label); text-decoration: none; }
-  .nav .btn { min-height: 34px; padding: 0 16px; font-size: 15px; }
-  @media (max-width: 640px) { .nav .hide-s { display: none; } }
-
-  /* Stage: the storage meter */
-  .stage { position: relative; }
-  .pin {
-    padding: calc(52px + clamp(28px, 6svh, 64px)) var(--gutter) clamp(24px, 5svh, 48px);
-    display: flex; flex-direction: column;
-  }
-  .status { display: flex; align-items: center; gap: 8px; font-size: clamp(1.0625rem, 1.4vw, 1.25rem); font-weight: 600; color: var(--red); transition: color .4s; }
+  @media (prefers-color-scheme: dark) { .meter { --track: #2C2C2E; box-shadow: none; } }
+  .status { display: flex; align-items: center; gap: 7px; font-size: clamp(1rem, 1.2vw, 1.125rem); font-weight: 600; color: var(--red-ink); transition: color .4s; }
   .status .icon { font-size: 1.1em; }
   .status .ok { display: none; }
   .status.free { color: var(--green); }
   .status.free .full { display: none; }
   .status.free .ok { display: block; }
-  .figure {
-    margin-top: clamp(4px, 1svh, 12px); font-weight: 800; letter-spacing: -.04em; line-height: .92;
-    font-size: clamp(4rem, min(13.5vw, 22svh), 12.5rem); white-space: nowrap;
-  }
-  .figure .of { color: var(--label-dim); font-weight: 600; font-size: .5em; letter-spacing: -.025em; }
-  .bar {
-    margin-top: clamp(20px, 4svh, 36px); height: clamp(34px, min(12.5svh, 8vw), 120px); display: flex; gap: 4px; padding: 4px;
-    background: var(--track); border-radius: clamp(12px, min(2.6svh, 2vw), 28px); overflow: hidden;
-  }
-  .bar i { --r: clamp(9px, min(2.1svh, 1.6vw), 24px); display: block; flex: 0 1 auto; min-width: 0; border-radius: 6px; }
-  .bar i:first-child { border-radius: var(--r) 6px 6px var(--r); }
-  .bar i:last-child { border-radius: 6px var(--r) var(--r) 6px; }
-  .legend { margin: clamp(14px, 2.6svh, 24px) 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 10px clamp(20px, 3vw, 44px); font-size: clamp(.9375rem, 1.3vw, 1.1875rem); }
-  .legend li { display: flex; align-items: center; gap: 8px; transition: opacity .35s var(--ease); }
-  .legend .dot { width: 11px; height: 11px; border-radius: 50%; flex: none; }
-  .legend b { font-weight: 600; white-space: nowrap; }
-  .legend .note { color: var(--label-2); }
+  .figure { margin-top: 6px; font-weight: 800; letter-spacing: -.04em; line-height: 1; font-size: clamp(2.75rem, 4.6vw, 4.25rem); white-space: nowrap; }
+  .figure .of { margin-left: .2em; color: var(--label-2); font-weight: 600; font-size: .34em; letter-spacing: -.01em; }
+  .bar { margin-top: 18px; height: clamp(28px, 2.8vw, 40px); display: flex; gap: 3px; padding: 3px; background: var(--track); border-radius: 12px; overflow: hidden; }
+  .bar i { --r: 9px; display: block; flex: 0 1 auto; min-width: 0; border-radius: 4px; }
+  .bar i:first-child { border-radius: var(--r) 4px 4px var(--r); }
+  .bar i:last-child { border-radius: 4px var(--r) var(--r) 4px; }
+  .legend { margin: 12px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 6px 14px; font-size: 13px; color: var(--label-2); }
+  .legend li { display: flex; align-items: center; gap: 6px; white-space: nowrap; transition: opacity .35s var(--ease); }
+  .legend .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+  .legend b { font-weight: 600; color: var(--label); }
   .stage[data-step] .legend li.dim { opacity: .3; }
 
-  .foot { margin-top: clamp(40px, 8svh, 88px); display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; }
-  .caps { flex: 1; max-width: 680px; }
-  .caps h1, .caps h2 { font-size: clamp(1.75rem, 3vw, 2.75rem); line-height: 1.08; letter-spacing: -.03em; font-weight: 700; text-wrap: balance; }
-  .ticker { position: relative; margin-top: 12px; }
-  .cap { margin: 0; font-size: clamp(1rem, 1.35vw, 1.1875rem); line-height: 1.45; color: var(--label-2); max-width: 50ch; text-wrap: pretty; }
-  .cap + .cap { margin-top: 14px; }
-  .cap b { display: block; color: var(--label); font-weight: 600; }
-  .cap .saved { color: var(--green); white-space: nowrap; margin-left: 4px; }
-  .js .ticker { min-height: 4.5em; }
-  .js .cap { position: absolute; inset: 0 0 auto 0; margin: 0; opacity: 0; transform: translateY(10px); filter: blur(4px); pointer-events: none; transition: opacity .15s, transform .15s, filter .15s; }
-  .js .cap.on { opacity: 1; transform: none; filter: none; pointer-events: auto; transition: opacity .4s var(--ease) .15s, transform .55s var(--ease) .15s, filter .4s var(--ease) .15s; }
-  .legend .replay-li { margin-left: auto; }
-  .replay { display: none; align-items: center; gap: 6px; padding: 6px 2px; border: 0; background: none; font: 600 15px/1 var(--font); color: var(--blue); cursor: pointer; }
+  /* What each tool takes off, in order: the receipt of the drain */
+  .receipt { --inset: clamp(8px, 1vw, 14px); margin-top: 20px; padding-top: 12px; border-top: .5px solid var(--sep); }
+  .receipt ol { margin: 0 calc(-1 * var(--inset)); padding: 0; list-style: none; }
+  .receipt li {
+    display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 0 12px; align-items: center;
+    padding: 8px var(--inset); border-radius: 14px; transition: background-color .35s var(--ease);
+  }
+  .tick { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: var(--green); transition: background-color .3s, box-shadow .3s; }
+  .tick .icon { font-size: 13px; stroke-width: 3.2; transition: opacity .25s, transform .45s var(--ease); }
+  .receipt b { display: block; font-weight: 600; font-size: 16px; letter-spacing: -.01em; line-height: 1.25; }
+  .receipt .d { display: block; font-size: 13px; line-height: 1.35; color: var(--label-2); }
+  .gain { font-weight: 700; font-size: 17px; letter-spacing: -.01em; color: var(--green); transition: color .3s; white-space: nowrap; }
+  .js .receipt li:not(.done):not(.on) .tick { background: transparent; box-shadow: inset 0 0 0 1.5px var(--label-3); }
+  .js .receipt li:not(.done) .tick .icon { opacity: 0; transform: scale(.4); }
+  .js .receipt li:not(.done):not(.on) .gain { color: var(--label-2); }
+  .receipt li.on { background: var(--fill); }
+  .receipt li.on .tick { background: transparent; box-shadow: inset 0 0 0 1.5px var(--green); }
+  .total { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; margin-top: 6px; padding-top: 12px; border-top: .5px solid var(--sep); }
+  .total span { font-size: 15px; font-weight: 600; color: var(--label-2); }
+  .total b { font-size: 1.5rem; font-weight: 800; letter-spacing: -.03em; color: var(--green); }
+  .meta { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-top: 4px; font-size: 13px; color: var(--label-2); }
+  .replay { display: none; align-items: center; gap: 6px; padding: 6px 2px; border: 0; background: none; font: 600 15px/1 var(--font); color: var(--link); cursor: pointer; }
   .js .replay { display: inline-flex; }
   .replay:hover { text-decoration: underline; text-underline-offset: 3px; }
   .replay .icon { font-size: 17px; }
-  .actions { display: flex; gap: 12px; flex: none; }
-  @media (prefers-reduced-motion: reduce) { .js .cap { transform: none; filter: none; transition: opacity .2s; } }
-  @media (max-width: 760px) {
-    .figure .of { display: block; font-size: .5em; letter-spacing: -.03em; margin-top: .12em; }
-    .legend { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; font-size: 14px; }
-    .legend .note { grid-column: 1 / -1; font-size: 13px; }
-    .foot { flex-direction: column; align-items: stretch; gap: 18px; }
-    .js .ticker { min-height: 6.6em; }
-    .legend .replay-li { margin-left: 0; grid-column: 1 / -1; }
-    .foot .actions .plain { display: none; }
-    .foot .actions .btn { flex: 1; }
+
+  @media (max-width: 900px) {
+    .hero { grid-template-columns: minmax(0, 1fr); align-content: start; gap: clamp(32px, 6svh, 48px); padding-top: calc(52px + clamp(24px, 4svh, 48px)); }
+    .pitch h1 { max-width: 12ch; }
+  }
+  @media (max-width: 600px) {
+    .pitch h1 { font-size: clamp(2.375rem, 11vw, 2.75rem); }
+    .pitch .sub { font-size: 1.125rem; }
+    .receipt .d { display: none; }
+    .legend { grid-template-columns: repeat(2, auto); justify-content: start; column-gap: 24px; }
   }
 
-  /* Band: the app */
-  .band { background: var(--band); color: #F5F5F7; padding: clamp(80px, 12vw, 160px) 0 clamp(72px, 10vw, 140px); overflow: hidden; }
+  /* Band: the screens */
+  .band { background: var(--band); color: #F5F5F7; padding: clamp(80px, 12vw, 160px) 0 clamp(64px, 9vw, 128px); overflow: hidden; }
   .band .head { padding: 0 var(--gutter); text-align: center; }
-  .band h2 { max-width: 14ch; margin: 0 auto; }
+  .band h2 { max-width: 16ch; margin: 0 auto; }
   .band .lede { color: #A1A1A6; margin: 20px auto 0; }
-  .phones {
-    display: flex; justify-content: center; align-items: flex-start; gap: clamp(24px, 4vw, 64px);
-    margin-top: clamp(56px, 7vw, 96px); padding: 24px var(--gutter) 8px;
-  }
-  .phone { flex: none; margin: 0; width: clamp(220px, 21vw, 300px); text-align: center; }
+  .rail { margin-top: clamp(48px, 6vw, 88px); overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; scroll-padding-inline: var(--gutter); overscroll-behavior-x: contain; }
+  .rail::-webkit-scrollbar { display: none; }
+  .rail:focus-visible { outline-offset: -3px; border-radius: 0; }
+  .shelf { display: flex; gap: clamp(28px, 3.6vw, 56px); width: max-content; margin: 0 auto; padding: 40px var(--gutter) 12px; align-items: flex-start; }
+  .phone { flex: none; margin: 0; width: clamp(232px, 20vw, 290px); scroll-snap-align: start; }
   .phone img {
-    display: block; width: 100%; height: auto; border-radius: 13.5% / 6.2%;
+    display: block; width: 100%; height: auto; border-radius: 13.5% / 6.2%; background: #1C1C1E;
     box-shadow: 0 0 0 10px #1D1D1F, 0 0 0 11px #3A3A3C, 0 40px 80px -20px rgba(0, 0, 0, .8);
   }
-  .phone.lift { margin-top: -40px; width: clamp(240px, 23vw, 330px); }
-  .phone p { margin: 30px auto 0; font-size: 15px; line-height: 1.45; color: #A1A1A6; max-width: 26ch; }
-  .phone p b { display: block; color: #F5F5F7; font-size: 17px; font-weight: 600; margin-bottom: 2px; }
-  @media (max-width: 900px) {
-    .phones { justify-content: flex-start; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding-top: 40px; padding-bottom: 24px; }
-    .phones::-webkit-scrollbar { display: none; }
-    .phone, .phone.lift { width: 240px; margin-top: 0; scroll-snap-align: center; }
+  .phone figcaption { margin: 30px 0 0; font-size: 15px; line-height: 1.45; color: #A1A1A6; max-width: 28ch; text-wrap: pretty; }
+  .phone figcaption b { display: block; color: #F5F5F7; font-size: 17px; font-weight: 600; margin-bottom: 2px; }
+  .paddles { display: flex; justify-content: center; gap: 12px; margin-top: 28px; }
+  .paddles[hidden] { display: none; }
+  .paddles button {
+    width: 44px; height: 44px; border: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+    background: rgba(118, 118, 128, .28); color: #F5F5F7; transition: background-color .2s, opacity .2s;
   }
+  .paddles button:hover { background: rgba(118, 118, 128, .4); }
+  .paddles button:disabled { opacity: .35; cursor: default; }
+  .paddles .icon { font-size: 20px; }
 
   /* Sections */
   .section { padding: clamp(88px, 12vw, 168px) var(--gutter); max-width: 1440px; margin: 0 auto; }
@@ -211,91 +155,97 @@
   .split .lede { margin-top: 22px; }
   @media (max-width: 900px) { .split { grid-template-columns: 1fr; } .split.hold > :first-child { position: static; } }
 
-  .group { margin: 0; padding: 0; list-style: none; background: var(--surface); border-radius: 22px; overflow: hidden; }
-  .group > li { position: relative; display: flex; gap: 18px; align-items: flex-start; padding: 22px 24px; }
-  .group > li + li::before { content: ""; position: absolute; top: 0; right: 0; left: 70px; border-top: .5px solid var(--sep); }
-  .group .lead { flex: none; width: 28px; height: 28px; display: grid; place-items: center; margin-top: 1px; }
-  .group .lead .icon { font-size: 26px; stroke-width: 1.8; }
-  .group b { display: block; font-weight: 600; font-size: 19px; letter-spacing: -.01em; }
-  .group span.d { display: block; margin-top: 3px; color: var(--label-2); font-size: 16px; line-height: 1.45; }
-  .group .step { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--blue); color: #fff; font: 600 15px/28px var(--font); text-align: center; }
-  .group code { font: 14px/1.5 var(--mono); background: var(--fill); padding: 2px 6px; border-radius: 6px; overflow-wrap: anywhere; }
-  .group .btn { margin-top: 14px; }
+  /* Everything it does: the app's own grouped rows */
+  .sets { columns: 2 360px; column-gap: clamp(24px, 3vw, 40px); margin-top: clamp(48px, 6vw, 80px); }
+  .set { break-inside: avoid; margin: 0 0 clamp(36px, 4vw, 52px); }
+  .set h3 { font-size: 22px; letter-spacing: -.015em; margin: 0 0 14px 4px; }
+  .tiles > li { align-items: center; gap: 16px; padding: 16px 20px; }
+  .tiles > li + li::before { left: 68px; }
+  .tile { flex: none; width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; color: #fff; background: var(--c) linear-gradient(rgba(255, 255, 255, .16), rgba(255, 255, 255, 0)); }
+  .tile .icon { font-size: 19px; stroke-width: 2.1; }
+  .tiles b { font-size: 17px; }
+  .tiles span.d { margin-top: 1px; font-size: 15px; line-height: 1.4; }
+  .tiles .new { display: inline-block; margin-left: 6px; padding: 2px 7px; border-radius: 999px; background: color-mix(in srgb, var(--link) 14%, transparent); color: var(--link); font-size: 12px; font-weight: 600; letter-spacing: 0; vertical-align: 2px; }
 
-  /* Install */
-  .install h3 { font-size: 22px; letter-spacing: -.015em; margin: 0 0 14px 4px; }
-  .seg { position: relative; display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 2px; margin: 34px 0 18px; border-radius: 10px; background: var(--fill); }
-  .seg input { position: absolute; opacity: 0; pointer-events: none; }
-  .seg label { min-height: 36px; padding: 0 20px; display: grid; place-items: center; border-radius: 8px; font-size: 15px; font-weight: 500; cursor: pointer; transition: background-color .2s, box-shadow .2s; }
-  .seg input:checked + label { background: var(--seg-on); font-weight: 600; box-shadow: 0 3px 8px rgba(0, 0, 0, .12), 0 3px 1px rgba(0, 0, 0, .04); }
-  .seg input:focus-visible + label { outline: 3px solid color-mix(in srgb, var(--blue) 70%, transparent); outline-offset: 1px; }
-  .install:has(#p-xcode:checked) #panel-side, .install:not(:has(#p-xcode:checked)) #panel-xcode { display: none; }
-  .explain { margin-top: 18px; font-size: 17px; line-height: 1.5; max-width: 52ch; text-wrap: pretty; }
-  .explain.need { color: var(--label-2); font-size: 16px; margin-top: 10px; }
-  .fine b { color: var(--label); font-weight: 600; }
-  @media (max-width: 640px) { .seg { display: grid; width: 100%; } }
-  .fine { margin: 18px 4px 0; font-size: 15px; line-height: 1.5; color: var(--label-2); max-width: 60ch; }
-  .later { padding-top: clamp(0px, 14vw, 212px); }
-  @media (max-width: 900px) { .later { padding-top: 24px; } }
+  .group .d a { font-weight: 600; }
 
-  /* Finale: the result screen */
+  /* Finale: the call to get it */
   .finale {
-    --label: #F5F5F7; --label-2: #A1A1A6; --label-dim: #6E6E73; --track: #1C1C1E; --fill: rgba(118, 118, 128, .24);
-    --green: #30D158; --blue: #0A84FF; --mint: #30D158; --gray: #636366;
-    background: var(--band); color: var(--label); padding: clamp(96px, 12vw, 168px) var(--gutter) clamp(72px, 9vw, 128px);
+    --label: #F5F5F7; --label-2: #A1A1A6; --green: #30D158; --link: #2997FF;
+    background: var(--band); color: var(--label); padding: clamp(96px, 13vw, 176px) var(--gutter); text-align: center;
   }
-  @media (prefers-color-scheme: dark) { .finale { --track: #2C2C2E; } }
-  .fin-in { max-width: 1440px; margin: 0 auto; }
-  @media (max-width: 760px) { .finale .actions { flex-direction: column; } }
-  .finale .figure { margin-top: 12px; }
-  .finale .caps h2 { font-size: clamp(1.75rem, 3vw, 2.75rem); line-height: 1.08; letter-spacing: -.03em; }
-  .fin-sub { margin-top: 12px; font-size: clamp(1rem, 1.35vw, 1.1875rem); line-height: 1.45; color: var(--label-2); max-width: 50ch; text-wrap: pretty; }
-  .bar i.freed {
-    display: flex; align-items: center; justify-content: center; overflow: hidden; white-space: nowrap;
-    background: color-mix(in srgb, var(--mint) 16%, transparent); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--mint) 55%, transparent);
-    color: var(--mint); font-style: normal; font-weight: 700; font-size: clamp(12px, 1.5vw, 22px); letter-spacing: -.01em;
-  }
-  .finale .btn.gh { color: #1C1C1E; }
-  .finale .btn.gh:hover { background: #D2D2D7; }
-  footer { padding: 28px var(--gutter) 40px; border-top: .5px solid var(--sep); font-size: 13px; color: var(--label-2); display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; }
-  footer a { color: var(--label-2); }
-  footer .me { color: var(--label); font-weight: 600; }
-  footer a:hover { color: var(--label); }
+  .finale .status { justify-content: center; color: var(--green); font-size: clamp(1.0625rem, 1.4vw, 1.25rem); }
+  .finale h2 { margin: 14px auto 0; max-width: 14ch; }
+  .finale .lede { margin: 20px auto 0; color: var(--label-2); }
+  .finale .store { justify-content: center; margin-top: clamp(32px, 5vw, 48px); text-align: left; }
+  .finale .gh-link { display: inline-flex; align-items: center; gap: 8px; margin-top: clamp(28px, 4vw, 40px); color: var(--label); font-weight: 600; font-size: 15px; }
+  @media (prefers-reduced-motion: reduce) { .receipt li, .tick, .tick .icon, .legend li { transition: none; } }
 </style>
 </head>
 <body>
+<a class="skip" href="#features">Skip to features</a>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5"/><path d="M12 16.5h.01" stroke-width="2.6"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.8"/></symbol>
-  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></symbol>
+  <symbol id="i-tick" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
   <symbol id="i-replay" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4h4"/></symbol>
-  <symbol id="i-gh" viewBox="0 0 16 16"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></symbol>
-  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6"/></symbol>
+  <symbol id="i-gh" viewBox="0 0 16 16"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.540 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.780-.2-3.640-.89-3.640-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M14.5 6l-6 6 6 6"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6"/></symbol>
   <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.4A4.1 4.1 0 0 1 12 7.3a4.1 4.1 0 0 1 7.5 2.3C19.5 15.4 12 20 12 20z"/></symbol>
   <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 2.8v5.4c0 4.4-2.9 8-7 9.8-4.1-1.8-7-5.4-7-9.8V5.8z"/><path d="M9 12l2.2 2.2L15.2 10"/></symbol>
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.9 12.5h9.2L17.5 7M10.5 11v5M13.5 11v5"/></symbol>
   <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.6"/><path d="M10.5 18.5h3"/></symbol>
   <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-11.2a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21z"/><circle cx="12" cy="9.8" r="2.3"/></symbol>
+  <symbol id="i-scale" viewBox="0 0 24 24"><path d="M6.3 9.5h11.4l2 10.5H4.3z"/><path d="M9.6 9.5a2.4 2.4 0 1 1 4.8 0"/></symbol>
+  <symbol id="i-record" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.6" fill="currentColor"/></symbol>
+  <symbol id="i-shot" viewBox="0 0 24 24"><path d="M4 8.5V6a2 2 0 0 1 2-2h2.5M15.5 4H18a2 2 0 0 1 2 2v2.5M20 15.5V18a2 2 0 0 1-2 2h-2.5M8.5 20H6a2 2 0 0 1-2-2v-2.5"/><circle cx="12" cy="12" r="3.2"/></symbol>
+  <symbol id="i-apps" viewBox="0 0 24 24"><rect x="3.5" y="6.5" width="14" height="14" rx="3.5"/><circle cx="18.5" cy="5.5" r="2.6" fill="currentColor"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6.5 3.5h11v17l-2.2-1.4-2.1 1.4-2.2-1.4-2.2 1.4-2.3-1.4z"/><path d="M9.5 8h5M9.5 11.5h5M9.5 15h3"/></symbol>
+  <symbol id="i-blur" viewBox="0 0 24 24"><path d="M3.5 8.5A1.5 1.5 0 0 1 5 7h2.2l1.6-2.2h6.4L16.8 7H19a1.5 1.5 0 0 1 1.5 1.5v9.5A1.5 1.5 0 0 1 19 19.5H5A1.5 1.5 0 0 1 3.5 18z"/><circle cx="12" cy="13" r="3.6" stroke-dasharray="2 1.9"/></symbol>
+  <symbol id="i-similar" viewBox="0 0 24 24"><rect x="8" y="8" width="12.5" height="12.5" rx="2.6"/><path d="M16 5.2A1.6 1.6 0 0 0 14.5 4H5.6A1.6 1.6 0 0 0 4 5.6v8.9A1.6 1.6 0 0 0 5.2 16"/></symbol>
+  <symbol id="i-burst" viewBox="0 0 24 24"><rect x="3.5" y="9.5" width="11" height="11" rx="2.2"/><path d="M7.5 6.3h8.2a2 2 0 0 1 2 2v8.2M11.5 3.2h7.3a2 2 0 0 1 2 2v7.3"/></symbol>
+  <symbol id="i-swipe" viewBox="0 0 24 24"><rect x="7.5" y="3.5" width="9" height="17" rx="2.6"/><path d="M4.3 9 2 12l2.3 3M19.7 9 22 12l-2.3 3"/></symbol>
+  <symbol id="i-compress" viewBox="0 0 24 24"><path d="M14 10l6-6M14 10V5.5M14 10h4.5M10 14l-6 6M10 14v4.5M10 14H5.5"/></symbol>
+  <symbol id="i-live" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.6"/><circle cx="12" cy="12" r="5.6"/><circle cx="12" cy="12" r="8.8" stroke-dasharray="1.2 2.5"/></symbol>
+  <symbol id="i-slow" viewBox="0 0 24 24"><path d="M4.2 17a8.5 8.5 0 1 1 15.6 0"/><path d="M12 14l3.8-4.2"/><circle cx="12" cy="14.2" r=".6" fill="currentColor"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.8a2.2 2.2 0 0 0 4 0"/></symbol>
+  <symbol id="i-new" viewBox="0 0 24 24"><rect x="3" y="6.5" width="14" height="13" rx="2.6"/><path d="m3 16.5 4-4 3.5 3.5 2-2L17 18.5"/><path d="M20.5 2.5v6M17.5 5.5h6"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4h4"/><path d="M12 8.3v4l2.7 1.7"/></symbol>
+  <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 21c-3.7 0-6.5-2.7-6.5-6.3 0-3.3 2.3-5.1 3.6-7.7.6 1.6 1.5 2.6 2.6 3.1.2-3.1 1.6-5.6 3.8-7.1-.2 2.9 1 4.6 2 6.3.9 1.5 1.5 3 1.5 5 0 3.9-3.1 6.7-7 6.7z"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.6"/><path d="M3.5 9.8h17M8 3v4M16 3v4M8.5 14h.01M12 14h.01M15.5 14h.01M8.5 17h.01M12 17h.01" stroke-width="2.2"/></symbol>
+  <symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.6M9.5 2.8h5M18.3 7.2l1.4-1.4"/></symbol>
+  <symbol id="i-versus" viewBox="0 0 24 24"><rect x="2.5" y="5" width="8.5" height="14" rx="2.2"/><rect x="13" y="5" width="8.5" height="14" rx="2.2"/></symbol>
+  <symbol id="i-drive" viewBox="0 0 24 24"><rect x="3.5" y="13" width="17" height="7" rx="2"/><path d="M5 13l2.2-7.5h9.6L19 13"/><path d="M16.5 16.5h.01" stroke-width="2.6"/></symbol>
 </svg>
 
 <header class="nav">
   <a class="brand" href="#top" aria-label="EvictLib home"><img src="icon.png" alt="" width="30" height="30">EvictLib</a>
   <nav aria-label="Main">
-    <a class="hide-s" href="#app">The app</a>
+    <a class="hide-s" href="#features">Features</a>
     <a class="hide-s" href="#safety">Safety</a>
-    <a class="btn gh" href="https://github.com/vassilidev/EvictLib" aria-label="View on GitHub"><svg class="mark" aria-hidden="true"><use href="#i-gh"/></svg><span class="hide-s">View on GitHub</span></a>
-    <a class="btn" href="#install">Get EvictLib</a>
+    <a class="hide-s" href="support/">Support</a>
+    <a class="btn gh" href="https://github.com/vassilidev/EvictLib" aria-label="EvictLib on GitHub"><svg class="mark" aria-hidden="true"><use href="#i-gh"/></svg><span class="hide-s">GitHub</span></a>
+    <a class="btn" href="#get">Get EvictLib</a>
   </nav>
 </header>
 
 <main id="top">
-  <section class="stage" id="stage" aria-label="How EvictLib frees space">
-    <div class="pin">
+  <section class="hero stage" id="stage" aria-labelledby="hero-h">
+    <div class="pitch">
+      <h1 id="hero-h">Free up your photo library.</h1>
+      <p class="sub">EvictLib finds what takes the most space and gives it back in a few taps. Everything happens on your iPhone.</p>
+      <div class="store">
+        <img src="badges/app-store.svg" width="144" height="48" alt="Download on the App Store">
+        <p class="say"><b>Coming soon to the App Store</b><a href="install/">Can’t wait? Install the preview</a></p>
+      </div>
+    </div>
+    <div class="meter" role="group" aria-label="Example library: how EvictLib frees space">
       <p class="status" id="status">
-        <svg class="icon full"><use href="#i-alert"/></svg><svg class="icon ok"><use href="#i-check"/></svg>
-        <span id="status-text">iCloud Storage Full</span>
+        <svg class="icon full" aria-hidden="true"><use href="#i-alert"/></svg><svg class="icon ok" aria-hidden="true"><use href="#i-check"/></svg>
+        <span id="status-text">Storage Full</span>
       </p>
-      <p class="figure num"><span id="used">148</span> GB <span class="of">of photos</span></p>
+      <p class="figure num"><span id="used">148</span> GB<span class="of">of photos</span></p>
       <div class="bar" id="bar" aria-hidden="true">
         <i style="background:var(--pink); flex-basis:41%"></i><i style="background:var(--blue); flex-basis:19%"></i><i style="background:var(--yellow); flex-basis:7%"></i><i style="background:var(--orange); flex-basis:4.5%"></i><i style="background:var(--mint); flex-basis:2.5%"></i><i style="background:var(--gray); flex-basis:26%"></i>
       </div>
@@ -305,145 +255,156 @@
         <li><span class="dot" style="background:var(--yellow)"></span>Live Photos <b>14 GB</b></li>
         <li><span class="dot" style="background:var(--orange)"></span>Bursts <b>9 GB</b></li>
         <li><span class="dot" style="background:var(--mint)"></span>Screenshots <b>5 GB</b></li>
-        <li><span class="dot" style="background:var(--gray)"></span>Other iCloud <b>52 GB</b></li>
-        <li class="note">Example: 200 GB iCloud plan</li>
-        <li class="replay-li"><button class="replay" id="replay" type="button"><svg class="icon"><use href="#i-replay"/></svg>Replay</button></li>
+        <li><span class="dot" style="background:var(--gray)"></span>Everything else <b>52 GB</b></li>
       </ul>
-      <div class="foot">
-        <div class="caps">
-          <h1>Free up your iCloud Photos.</h1>
-          <div class="ticker" id="caps" aria-live="polite">
-            <p class="cap on"><b>Biggest items first.</b>No subscription, no quota, and nothing ever leaves your iPhone.</p>
-            <p class="cap"><b>Largest Items and Compress <span class="saved">−22 GB</span></b>Your library sorted by real file size. Heavy videos shrink to HEVC, photos to HEIC.</p>
-            <p class="cap"><b>Similar Photos and Bursts <span class="saved">−10 GB</span></b>Near-duplicates grouped, the best shot kept, the rest selected for you.</p>
-            <p class="cap"><b>Live Photos to stills <span class="saved">−4 GB</span></b>Drop the video half of the Live Photos you never play. The photo stays.</p>
-            <p class="cap"><b>Swipe <span class="saved">−4 GB</span></b>Left deletes, right keeps, up favorites. Heaviest first, with Undo.</p>
-            <p class="cap"><b>40 GB back in one session.</b>Empty Recently Deleted in Photos and the space shows up in iCloud.</p>
-          </div>
-        </div>
-        <div class="actions">
-          <a class="btn" href="#install"><svg class="icon"><use href="#i-down"/></svg>Get EvictLib</a>
-          <a class="btn plain" href="#app">See the app</a>
-        </div>
+      <div class="receipt">
+        <ol class="num" id="steps">
+          <li class="done"><span class="tick"><svg class="icon" aria-hidden="true"><use href="#i-tick"/></svg></span><span><b>Largest Items and Compress</b><span class="d">Heavy videos to HEVC, photos to HEIC</span></span><span class="gain">−22 GB</span></li>
+          <li class="done"><span class="tick"><svg class="icon" aria-hidden="true"><use href="#i-tick"/></svg></span><span><b>Similar Photos and Bursts</b><span class="d">The best shot kept, the rest selected</span></span><span class="gain">−10 GB</span></li>
+          <li class="done"><span class="tick"><svg class="icon" aria-hidden="true"><use href="#i-tick"/></svg></span><span><b>Live Photos to stills</b><span class="d">The photo stays, the video half goes</span></span><span class="gain">−4 GB</span></li>
+          <li class="done"><span class="tick"><svg class="icon" aria-hidden="true"><use href="#i-tick"/></svg></span><span><b>Swipe</b><span class="d">Heaviest first, left deletes, right keeps</span></span><span class="gain">−4 GB</span></li>
+        </ol>
+        <p class="total num"><span>Freed in one session</span><b id="freed">40 GB</b></p>
+        <p class="meta"><span>Example library</span><button class="replay" id="replay" type="button"><svg class="icon" aria-hidden="true"><use href="#i-replay"/></svg>Replay</button></p>
       </div>
     </div>
   </section>
 
-  <section class="band" id="app">
+  <section class="band" id="app" aria-labelledby="app-h">
     <div class="head">
-      <h2>Feels like it came with your iPhone.</h2>
-      <p class="lede">Native iOS, in light and dark, working straight on the Photos library you already have.</p>
+      <h2 id="app-h">Every screen starts with the space you get back.</h2>
+      <p class="lede">Native iOS in light and dark, working right on the Photos library you already have.</p>
     </div>
-    <div class="phones">
-      <figure class="phone">
-        <img src="home-light.jpg" alt="EvictLib home: library size by type, then Largest Items, Similar Photos and Compress with their savings" width="720" height="1566" loading="lazy">
-        <p><b>Clean</b>Every recommendation shows what it frees before you tap.</p>
-      </figure>
-      <figure class="phone lift">
-        <img src="swipe-dark.jpg" alt="Swipe screen: a 25.7 MB video with delete, undo, favorite and keep buttons" width="720" height="1566" loading="lazy">
-        <p><b>Swipe</b>Size up top, videos play right in the card.</p>
-      </figure>
-      <figure class="phone">
-        <img src="home-dark.jpg" alt="EvictLib home screen in Dark Mode" width="720" height="1566" loading="lazy">
-        <p><b>Dark Mode</b>Follows your iPhone, like every system app.</p>
-      </figure>
+    <div class="rail" id="rail" tabindex="0" role="region" aria-label="App screens">
+      <div class="shelf">
+        <figure class="phone">
+          <img src="home-light.jpg" alt="EvictLib home: library size by type, then Largest Items, Similar Photos and Compress with their savings" width="720" height="1566" loading="lazy">
+          <figcaption><b>Clean</b>Every recommendation shows what it frees before you tap.</figcaption>
+        </figure>
+        <figure class="phone">
+          <img src="swipe-dark.jpg" alt="Swipe screen: a 25.7 MB video with delete, undo, favorite and keep buttons" width="720" height="1566" loading="lazy">
+          <figcaption><b>Swipe</b>Size up top, videos play right in the card.</figcaption>
+        </figure>
+        <figure class="phone">
+          <img src="home-dark.jpg" alt="EvictLib home screen in Dark Mode" width="720" height="1566" loading="lazy">
+          <figcaption><b>Dark Mode</b>Follows your iPhone, like every system app.</figcaption>
+        </figure>
+      </div>
+    </div>
+    <div class="paddles" id="paddles" hidden>
+      <button type="button" id="prev" aria-label="Previous screens"><svg class="icon" aria-hidden="true"><use href="#i-prev"/></svg></button>
+      <button type="button" id="next" aria-label="Next screens"><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button>
     </div>
   </section>
 
-  <section class="section" id="safety">
+  <section class="section" id="features" aria-labelledby="features-h">
+    <h2 id="features-h">Every way to a lighter library.</h2>
+    <p class="lede" style="margin-top:22px">Each tool lists only what can free space, biggest first, and shows the savings before you tap.</p>
+    <div class="sets">
+      <section class="set" aria-labelledby="set-find">
+        <h3 id="set-find">Find what weighs</h3>
+        <ul class="group tiles">
+          <li><span class="tile" style="--c:var(--blue)"><svg class="icon" aria-hidden="true"><use href="#i-scale"/></svg></span><div><b>Largest Items</b><span class="d">Your 50 heaviest items first. Filter by type or date.</span></div></li>
+          <li><span class="tile" style="--c:var(--purple)"><svg class="icon" aria-hidden="true"><use href="#i-record"/></svg></span><div><b>Screen Recordings</b><span class="d">Often long, usually forgotten.</span></div></li>
+          <li><span class="tile" style="--c:var(--green)"><svg class="icon" aria-hidden="true"><use href="#i-shot"/></svg></span><div><b>Screenshots</b><span class="d">Oldest first, filtered by age.</span></div></li>
+          <li><span class="tile" style="--c:var(--mint)"><svg class="icon" aria-hidden="true"><use href="#i-apps"/></svg></span><div><b>From Apps</b><span class="d">What WhatsApp, Telegram or Instagram saved on their own.</span></div></li>
+          <li><span class="tile" style="--c:var(--brown)"><svg class="icon" aria-hidden="true"><use href="#i-doc"/></svg></span><div><b>Documents &amp; Receipts</b><span class="d">Photos of paper, spotted on your iPhone.</span></div></li>
+          <li><span class="tile" style="--c:var(--tile-gray)"><svg class="icon" aria-hidden="true"><use href="#i-blur"/></svg></span><div><b>Blurry &amp; Dark</b><span class="d">Pocket shots and failed photos.</span></div></li>
+        </ul>
+      </section>
+      <section class="set" aria-labelledby="set-best">
+        <h3 id="set-best">Keep the best</h3>
+        <ul class="group tiles">
+          <li><span class="tile" style="--c:var(--indigo)"><svg class="icon" aria-hidden="true"><use href="#i-similar"/></svg></span><div><b>Similar Photos</b><span class="d">Near-duplicates grouped. The best shot stays, the rest is selected.</span></div></li>
+          <li><span class="tile" style="--c:var(--orange)"><svg class="icon" aria-hidden="true"><use href="#i-burst"/></svg></span><div><b>Bursts</b><span class="d">Keeps the frames iOS or you picked.</span></div></li>
+          <li><span class="tile" style="--c:var(--cyan)"><svg class="icon" aria-hidden="true"><use href="#i-swipe"/></svg></span><div><b>Swipe</b><span class="d">Heaviest first. Left deletes, right keeps, up favorites, with Undo.</span></div></li>
+        </ul>
+      </section>
+      <section class="set" aria-labelledby="set-small">
+        <h3 id="set-small">Make it smaller</h3>
+        <ul class="group tiles">
+          <li><span class="tile" style="--c:var(--teal)"><svg class="icon" aria-hidden="true"><use href="#i-compress"/></svg></span><div><b>Compress</b><span class="d">Videos to HEVC in 4K, 1080p or 720p, photos to HEIC. Check Before &amp; After.</span></div></li>
+          <li><span class="tile" style="--c:var(--yellow)"><svg class="icon" aria-hidden="true"><use href="#i-live"/></svg></span><div><b>Live Photos to stills</b><span class="d">The photo stays, the video half goes.</span></div></li>
+          <li><span class="tile" style="--c:var(--purple)"><svg class="icon" aria-hidden="true"><use href="#i-slow"/></svg></span><div><b>Slow-Mo to normal speed</b><span class="d">An option that drops the extra frames you never watch.</span></div></li>
+        </ul>
+      </section>
+      <section class="set" aria-labelledby="set-top">
+        <h3 id="set-top">Stay on top</h3>
+        <ul class="group tiles">
+          <li><span class="tile" style="--c:var(--indigo)"><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg></span><div><b>Reminders</b><span class="d">Every day, week, two weeks or month, counted from your last visit.</span></div></li>
+          <li><span class="tile" style="--c:var(--blue)"><svg class="icon" aria-hidden="true"><use href="#i-new"/></svg></span><div><b>New Photos</b><span class="d">A heads-up when 50 to 500 new photos and videos have piled up.</span></div></li>
+          <li><span class="tile" style="--c:var(--tile-gray)"><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg></span><div><b>History</b><span class="d">Everything you freed, with the total.</span></div></li>
+          <li><span class="tile" style="--c:var(--teal)"><svg class="icon" aria-hidden="true"><use href="#i-drive"/></svg></span><div><b>Export originals</b><span class="d">Copy them to a drive or a folder before you delete.</span></div></li>
+        </ul>
+      </section>
+      <section class="set" aria-labelledby="set-play">
+        <h3 id="set-play">Play, a few minutes a day <span class="new">Soon</span></h3>
+        <ul class="group tiles">
+          <li><span class="tile" style="--c:var(--orange)"><svg class="icon" aria-hidden="true"><use href="#i-flame"/></svg></span><div><b>Daily 10</b><span class="d">Ten photos a day, about a minute. Keep your streak going.</span></div></li>
+          <li><span class="tile" style="--c:var(--blue)"><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg></span><div><b>On This Day</b><span class="d">Photos from this date, one, two, three years ago.</span></div></li>
+          <li><span class="tile" style="--c:var(--teal)"><svg class="icon" aria-hidden="true"><use href="#i-timer"/></svg></span><div><b>60-Second Sprint</b><span class="d">Your largest items: free as much as you can in a minute.</span></div></li>
+          <li><span class="tile" style="--c:var(--indigo)"><svg class="icon" aria-hidden="true"><use href="#i-versus"/></svg></span><div><b>This or That</b><span class="d">Two look-alike photos. Tap the one you keep.</span></div></li>
+        </ul>
+      </section>
+    </div>
+  </section>
+
+  <section class="section" id="safety" aria-labelledby="safety-h" style="padding-top:0">
     <div class="split hold">
       <div>
-        <h2>Never lose a memory.</h2>
+        <h2 id="safety-h">Never lose a memory.</h2>
         <p class="lede">Deleting is the easy part. EvictLib is built so you never regret it.</p>
       </div>
       <ul class="group">
-        <li><span class="lead" style="color:var(--pink)"><svg class="icon"><use href="#i-heart"/></svg></span><div><b>Favorites and albums are protected</b><span class="d">Items you love or filed in an album stay out of every suggestion by default.</span></div></li>
-        <li><span class="lead" style="color:var(--blue)"><svg class="icon"><use href="#i-shield"/></svg></span><div><b>iOS confirms every deletion</b><span class="d">Nothing disappears without the system dialog you already know.</span></div></li>
-        <li><span class="lead" style="color:var(--orange)"><svg class="icon"><use href="#i-trash"/></svg></span><div><b>30 days to change your mind</b><span class="d">Deleted items wait in Recently Deleted, in the Photos app.</span></div></li>
-        <li><span class="lead" style="color:var(--green)"><svg class="icon"><use href="#i-pin"/></svg></span><div><b>Compressed, not stripped</b><span class="d">Date, location, favorite, albums and EXIF carry over to the smaller file.</span></div></li>
-        <li><span class="lead" style="color:var(--label-2)"><svg class="icon"><use href="#i-phone"/></svg></span><div><b>Nothing leaves your iPhone</b><span class="d">No account, no server, no upload. Free and open source, so you can check.</span></div></li>
+        <li><span class="lead" style="color:var(--pink)"><svg class="icon" aria-hidden="true"><use href="#i-heart"/></svg></span><div><b>Favorites and albums are protected</b><span class="d">Items you love or filed in an album stay out of every suggestion by default.</span></div></li>
+        <li><span class="lead" style="color:var(--blue)"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg></span><div><b>iOS confirms every deletion</b><span class="d">Nothing disappears without the system dialog you already know.</span></div></li>
+        <li><span class="lead" style="color:var(--orange)"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></span><div><b>30 days to change your mind</b><span class="d">Deleted items wait in Recently Deleted, in the Photos app.</span></div></li>
+        <li><span class="lead" style="color:var(--green)"><svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg></span><div><b>Compressed, not stripped</b><span class="d">Date, location, favorite, albums, caption and EXIF carry over to the smaller file.</span></div></li>
+        <li><span class="lead" style="color:var(--label-2)"><svg class="icon" aria-hidden="true"><use href="#i-phone"/></svg></span><div><b>Nothing leaves your iPhone</b><span class="d">No account, no server, no tracking. <a href="privacy/">Read the privacy policy</a></span></div></li>
       </ul>
     </div>
   </section>
 
-  <section class="section install" id="install">
-    <div class="split">
-      <div>
-        <h2>Get EvictLib.</h2>
-        <p class="lede">Free and open source, not on the App Store yet. You install it once, from a computer.</p>
-        <p class="explain"><b>Why a computer?</b> The app comes as a file, <b>EvictLib.ipa</b>, and an iPhone can’t open it by itself. <a href="https://sideloadly.io">Sideloadly</a>, a free app for Mac and Windows, signs it with your Apple ID and puts it on your iPhone through the cable.</p>
-        <p class="explain need">You need an iPhone on iOS 17 or later, a Mac or Windows PC, a USB cable and your Apple ID.</p>
-        <div class="seg" role="radiogroup" aria-label="How to install">
-          <input type="radio" name="path" id="p-side" checked><label for="p-side">Mac or Windows</label>
-          <input type="radio" name="path" id="p-xcode"><label for="p-xcode">With Xcode</label>
-        </div>
-        <ol class="group" id="panel-side">
-          <li><span class="step">1</span><div><b>Download the app</b><span class="d">One file, about 1.5 MB.</span><a class="btn" href="https://github.com/vassilidev/EvictLib/releases/latest/download/EvictLib.ipa"><svg class="icon"><use href="#i-down"/></svg>EvictLib.ipa</a></div></li>
-          <li><span class="step">2</span><div><b>Install Sideloadly</b><span class="d">Free, from <a href="https://sideloadly.io">sideloadly.io</a>. On Windows, also install iTunes from apple.com.</span></div></li>
-          <li><span class="step">3</span><div><b>Plug in your iPhone</b><span class="d">Unlock it and tap Trust if it asks.</span></div></li>
-          <li><span class="step">4</span><div><b>Drop the file and click Start</b><span class="d">Drag EvictLib.ipa into Sideloadly, type your Apple ID email, click Start and sign in when asked.</span></div></li>
-        </ol>
-        <ol class="group" id="panel-xcode">
-          <li><span class="step">1</span><div><b>Clone and open</b><span class="d"><code>git clone https://github.com/vassilidev/EvictLib.git</code> then open <code>EvictLib.xcodeproj</code>.</span></div></li>
-          <li><span class="step">2</span><div><b>Sign with your Apple ID</b><span class="d">Target EvictLib › Signing &amp; Capabilities: pick your team and set a unique bundle identifier.</span></div></li>
-          <li><span class="step">3</span><div><b>Run on your iPhone</b><span class="d">Select it as the destination and press ⌘R.</span></div></li>
-        </ol>
-      </div>
-      <div class="later">
-        <h3>Then, on your iPhone</h3>
-        <ol class="group">
-          <li><span class="step">1</span><div><b>Turn on Developer Mode</b><span class="d">Settings › Privacy &amp; Security › Developer Mode. The iPhone restarts; tap Turn On.</span></div></li>
-          <li><span class="step">2</span><div><b>Trust your Apple ID</b><span class="d">Settings › General › VPN &amp; Device Management › your Apple ID › Trust.</span></div></li>
-          <li><span class="step">3</span><div><b>Open EvictLib</b><span class="d">Allow Full Access to Photos, then start with Largest Items.</span></div></li>
-        </ol>
-        <p class="fine"><b>Every 7 days:</b> with a free Apple ID, Apple makes the app stop opening after a week. Plug in and click Start again in Sideloadly to renew it. Your photos are never affected.</p>
-      </div>
+  <section class="finale" id="get" aria-labelledby="fin-h">
+    <p class="status free"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>40 GB available</p>
+    <h2 id="fin-h">Get your space back.</h2>
+    <p class="lede">Free on the App Store, for iPhone with iOS 17 or later.</p>
+    <div class="store">
+      <img src="badges/app-store.svg" width="144" height="48" alt="Download on the App Store">
+      <p class="say"><b>Coming soon to the App Store</b><a href="install/">Can’t wait? Install the preview</a></p>
     </div>
-  </section>
-
-  <section class="finale" aria-labelledby="fin-h">
-    <div class="fin-in">
-      <p class="status free"><svg class="icon"><use href="#i-check"/></svg>40 GB available</p>
-      <p class="figure num">40 GB <span class="of">back.</span></p>
-      <div class="bar" aria-hidden="true">
-        <i style="background:var(--pink); flex-basis:30%"></i><i style="background:var(--blue); flex-basis:17%"></i><i style="background:var(--yellow); flex-basis:5%"></i><i style="background:var(--orange); flex-basis:1%"></i><i style="background:var(--mint); flex-basis:1%"></i><i style="background:var(--gray); flex-basis:26%"></i><i class="freed" style="flex-basis:20%">Freed</i>
-      </div>
-      <div class="foot">
-        <div class="caps">
-          <h2 id="fin-h">Get your space back.</h2>
-          <p class="fin-sub">148 GB of photos down to 108, in one session. No subscription, no quota, and nothing ever leaves your iPhone.</p>
-        </div>
-        <div class="actions">
-          <a class="btn" href="#install"><svg class="icon"><use href="#i-down"/></svg>Get EvictLib</a>
-          <a class="btn gh" href="https://github.com/vassilidev/EvictLib"><svg class="mark" aria-hidden="true"><use href="#i-gh"/></svg>View on GitHub</a>
-        </div>
-      </div>
-    </div>
+    <a class="gh-link" href="https://github.com/vassilidev/EvictLib"><svg class="mark" aria-hidden="true"><use href="#i-gh"/></svg>Open source on GitHub</a>
   </section>
 </main>
 
 <footer>
-  <span>EvictLib, made by <a class="me" href="https://github.com/vassilidev">Vassili JOFFROY</a> · <a href="https://github.com/vassilidev">@vassilidev</a></span>
-  <span><a href="https://github.com/vassilidev/EvictLib/blob/main/LICENSE">MIT License</a> · iPhone and iCloud are trademarks of Apple Inc. EvictLib is not affiliated with Apple.</span>
+  <div class="row">
+    <span>EvictLib, made by <a class="me" href="https://github.com/vassilidev">Vassili JOFFROY</a> · © 2026 TFA The Forge Agency</span>
+    <nav aria-label="Legal"><a href="privacy/">Privacy</a><a href="support/">Support</a><a href="legal/">Legal notice</a><a href="https://github.com/vassilidev/EvictLib/blob/main/LICENSE">MIT License</a></nav>
+  </div>
+  <div class="row"><p class="tm">Apple, the Apple logo and iPhone are trademarks of Apple Inc., registered in the U.S. and other countries and regions. App Store is a service mark of Apple Inc. EvictLib is not affiliated with Apple.</p></div>
 </footer>
 
 <script>
 (() => {
   const stage = document.getElementById('stage');
   const segs = [...document.querySelectorAll('#bar i')];
-  const items = [...document.querySelectorAll('#legend li:not(.note):not(.replay-li)')];
-  const caps = [...document.querySelectorAll('#caps .cap')];
+  const items = [...document.querySelectorAll('#legend li')];
+  const rows = [...document.querySelectorAll('#steps li')];
   const used = document.getElementById('used');
+  const freed = document.getElementById('freed');
   const status = document.getElementById('status');
   const statusText = document.getElementById('status-text');
-  const CAP = 200; // GB, example iCloud plan
-  // [videos, photos, live, bursts, screenshots, other iCloud] in GB after each step
-  const K = [[82, 38, 14, 9, 5, 52], [60, 38, 14, 9, 5, 52], [60, 35, 14, 2, 5, 52], [60, 35, 10, 2, 5, 52], [60, 34, 10, 2, 2, 52], [60, 34, 10, 2, 2, 52]];
+  const CAP = 200; // GB of storage in the example
+  // [videos, photos, live, bursts, screenshots, everything else] in GB, before and after each step of the receipt
+  const K = [[82, 38, 14, 9, 5, 52], [60, 38, 14, 9, 5, 52], [60, 35, 14, 2, 5, 52], [60, 35, 10, 2, 5, 52], [60, 34, 10, 2, 2, 52]];
   const FOCUS = [[], [0], [1, 3], [2], [1, 4], []];
+  const START = K[0].slice(0, 5).reduce((a, b) => a + b, 0);
   const ease = t => 1 - Math.pow(1 - t, 3);
   const fmt = gb => Math.round(gb) + ' GB';
-  const HOLD = 600, STEP = 1100; // ms, about 5 s in total
-  const DRAIN = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 650; // reduced motion: values jump per step
+  const HOLD = 700, STEP = 1250; // ms, about 5.7 s in total
+  const DRAIN = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 700; // reduced motion: values jump per step
+  const LAST = K.length; // all steps done
   let last = -1, raf = 0, start = null;
 
   function draw(t) {
@@ -453,16 +414,18 @@
       for (let k = 0; k < 6; k++) v[k] += (K[i][k] - K[i - 1][k]) * f;
     }
     const total = v.reduce((a, b) => a + b, 0);
+    const photos = total - v[5];
     segs.forEach((el, k) => { el.style.flexBasis = (v[k] / CAP * 100) + '%'; });
     items.forEach((el, k) => { el.querySelector('b').textContent = fmt(v[k]); });
-    used.textContent = Math.round(total - v[5]);
+    used.textContent = Math.round(photos);
+    freed.textContent = fmt(START - photos);
     const free = CAP - total;
     status.classList.toggle('free', free >= .5);
-    statusText.textContent = free >= .5 ? fmt(free) + ' available' : 'iCloud Storage Full';
-    const step = t < 0 ? 0 : Math.min(5, Math.floor(t / STEP) + 1);
+    statusText.textContent = free >= .5 ? fmt(free) + ' available' : 'Storage Full';
+    const step = t < 0 ? 0 : Math.min(LAST, Math.floor(t / STEP) + 1);
     if (step !== last) {
       last = step;
-      caps.forEach((c, i) => c.classList.toggle('on', i === step));
+      rows.forEach((r, i) => { r.classList.toggle('on', step === i + 1); r.classList.toggle('done', step > i + 1); });
       if (FOCUS[step].length) stage.dataset.step = step; else delete stage.dataset.step;
       items.forEach((el, k) => el.classList.toggle('dim', !FOCUS[step].includes(k)));
     }
@@ -470,17 +433,37 @@
   }
   function frame(now) {
     if (start === null) start = now;
-    raf = draw(now - start - HOLD) < 5 ? requestAnimationFrame(frame) : 0;
+    raf = draw(now - start - HOLD) < LAST ? requestAnimationFrame(frame) : 0;
   }
   function play() {
     cancelAnimationFrame(raf);
     start = null; last = -1;
+    draw(-1);
     raf = requestAnimationFrame(frame);
   }
   document.getElementById('replay').addEventListener('click', play);
-  // Start the first run when the meter is actually on screen.
+  draw(-1);
+  // Start when the meter is actually on screen.
   const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); play(); } }, { threshold: .4 });
   io.observe(document.getElementById('bar'));
+
+  // Screens rail: paddles only when the phones overflow.
+  const rail = document.getElementById('rail');
+  const paddles = document.getElementById('paddles');
+  const prev = document.getElementById('prev');
+  const next = document.getElementById('next');
+  const page = dir => { const w = rail.querySelector('.phone').getBoundingClientRect().width; rail.scrollBy({ left: dir * (w + 40) * Math.max(1, Math.floor(rail.clientWidth / (w + 40)) - 1 || 1), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
+  function sync() {
+    const over = rail.scrollWidth > rail.clientWidth + 2;
+    paddles.hidden = !over;
+    prev.disabled = rail.scrollLeft < 4;
+    next.disabled = rail.scrollLeft + rail.clientWidth > rail.scrollWidth - 4;
+  }
+  prev.addEventListener('click', () => page(-1));
+  next.addEventListener('click', () => page(1));
+  rail.addEventListener('scroll', sync, { passive: true });
+  addEventListener('resize', sync);
+  sync();
 })();
 </script>
 </body>
