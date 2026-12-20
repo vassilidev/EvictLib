@@ -25,7 +25,7 @@
 }
 
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; scroll-padding-top: 64px; scrollbar-color: var(--label-3) transparent; -webkit-text-size-adjust: 100%; }
+html { overflow-x: clip; scroll-behavior: smooth; scroll-padding-top: 64px; scrollbar-color: var(--label-3) transparent; -webkit-text-size-adjust: 100%; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 body {
   margin: 0; background: var(--bg); color: var(--label); font: 17px/1.47 var(--font);
@@ -51,7 +51,7 @@ h2 { font-size: clamp(2.5rem, 5.6vw, 5rem); line-height: 1.02; letter-spacing: -
 }
 .btn:hover { text-decoration: none; background: color-mix(in srgb, var(--accent) 86%, #000); }
 .btn:active { transform: scale(.97); }
-.btn.plain { background: var(--fill); color: var(--link); }
+.btn.plain { background: var(--fill); color: var(--label); }
 .btn.plain:hover { background: color-mix(in srgb, var(--fill) 100%, var(--blue) 10%); }
 .btn .icon { font-size: 20px; }
 .mark { width: 1.15em; height: 1.15em; flex: none; fill: currentColor; }
@@ -127,12 +127,32 @@ h2 { font-size: clamp(2.5rem, 5.6vw, 5rem); line-height: 1.02; letter-spacing: -
 .qa details > div { padding: 0 2px 20px; }
 .qa details > div p + p { margin-top: .8em; }
 
-/* Footer */
-footer { padding: 32px var(--gutter) 44px; border-top: .5px solid var(--sep); font-size: 13px; line-height: 1.5; color: var(--label-2); }
-footer .row { max-width: 1440px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 10px 28px; justify-content: space-between; }
-footer .row + .row { margin-top: 14px; }
-footer nav { display: flex; flex-wrap: wrap; gap: 6px 20px; }
-footer a { color: var(--label-2); }
-footer a:hover { color: var(--label); }
-footer .me { color: var(--label); font-weight: 600; }
-footer .tm { max-width: 72ch; color: var(--label-2); }
+/* Footer: dark on every page, the storage bar on top, the name at the bottom */
+.site-foot {
+  --f-label: #F5F5F7; --f-label-2: #A1A1A6; --f-sep: rgba(84, 84, 88, .6);
+  position: relative; overflow: hidden; background: #000; color: var(--f-label-2); font-size: 15px; line-height: 1.5;
+  padding: 0 var(--gutter);
+}
+.site-foot a { color: var(--f-label-2); }
+.site-foot a:hover { color: var(--f-label); text-decoration: none; }
+.site-foot .in { max-width: 1440px; margin: 0 auto; }
+.fbar { display: flex; gap: 3px; height: 10px; margin: 0 calc(-1 * var(--gutter)); }
+.fbar i { display: block; flex: 0 1 auto; }
+.fgrid { display: grid; grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)); gap: 40px 32px; padding: clamp(56px, 7vw, 96px) 0 clamp(40px, 5vw, 64px); }
+.fbrand .brand { color: var(--f-label); }
+.fbrand p { margin-top: 14px; max-width: 30ch; }
+.fbrand .store { margin-top: 22px; gap: 10px 14px; }
+.fbrand .store img { height: 40px; }
+.fbrand .store .say { font-size: 13px; color: var(--f-label-2); }
+.fbrand .store .say b { color: var(--f-label); }
+.site-foot nav { display: grid; align-content: start; gap: 10px; }
+.site-foot nav h2 { margin: 0 0 4px; font-size: 13px; font-weight: 600; letter-spacing: .02em; color: var(--f-label); }
+.fsmall { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 32px; padding: 20px 0; border-top: .5px solid var(--f-sep); font-size: 13px; }
+.fsmall .me { color: var(--f-label); font-weight: 600; }
+.fsmall .tm { max-width: 70ch; }
+.fmark {
+  margin: 0 0 -.09em; font-weight: 800; letter-spacing: -.06em; line-height: 1; white-space: nowrap; text-align: center;
+  font-size: clamp(5rem, 23.5vw, 26rem); color: #1C1C1E; user-select: none;
+}
+.fmark::before { content: "EvictLib"; content: "EvictLib" / ""; }
+@media (max-width: 900px) { .fgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fbrand { grid-column: 1 / -1; } }

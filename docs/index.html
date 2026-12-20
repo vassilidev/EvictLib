@@ -57,7 +57,24 @@
   }
   .pitch h1 { font-size: clamp(2.75rem, min(5.6vw, 9svh), 5.25rem); line-height: 1.02; letter-spacing: -.035em; font-weight: 700; text-wrap: balance; max-width: 11ch; }
   .pitch .sub { margin-top: clamp(16px, 2.6svh, 26px); font-size: clamp(1.1875rem, 1.6vw, 1.5rem); line-height: 1.38; color: var(--label-2); font-weight: 500; max-width: 30ch; text-wrap: pretty; }
-  .pitch .store { margin-top: clamp(28px, 5svh, 48px); }
+  .ctas { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 14px; margin-top: clamp(28px, 5svh, 48px); }
+  .ctas .badge { display: block; height: 48px; width: auto; }
+  .fork { min-height: 48px; padding: 0 22px; }
+  .pitch .say { margin-top: 14px; font-size: 15px; line-height: 1.4; color: var(--label-2); }
+  .pitch .say b { color: var(--label); font-weight: 600; }
+  .pitch .say a { font-weight: 600; }
+
+  /* Color around the card: the kinds of the bar, blurred into a glow */
+  .meter-wrap { position: relative; isolation: isolate; }
+  .meter-wrap::before {
+    content: ""; position: absolute; inset: -16% -14%; z-index: -1; pointer-events: none; filter: blur(56px); opacity: .34;
+    background:
+      radial-gradient(36% 40% at 16% 20%, var(--pink), transparent 70%),
+      radial-gradient(38% 40% at 88% 16%, var(--blue), transparent 70%),
+      radial-gradient(40% 38% at 84% 88%, var(--yellow), transparent 70%),
+      radial-gradient(38% 38% at 12% 86%, var(--mint), transparent 70%);
+  }
+  @media (prefers-color-scheme: dark) { .meter-wrap::before { opacity: .42; } }
 
   /* The meter: a storage card like the app's own, draining as each tool runs */
   .meter {
@@ -150,7 +167,6 @@
   /* Sections */
   .section { padding: clamp(88px, 12vw, 168px) var(--gutter); max-width: 1440px; margin: 0 auto; }
   .split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(40px, 6vw, 112px); align-items: start; }
-  .split.hold > :first-child { position: sticky; top: 112px; }
   .split .lede { margin-top: 22px; }
   @media (max-width: 900px) { .split { grid-template-columns: 1fr; } .split.hold > :first-child { position: static; } }
 
@@ -168,16 +184,47 @@
 
   .group .d a { font-weight: 600; }
 
-  /* Finale: the call to get it */
-  .finale {
-    --label: #F5F5F7; --label-2: #A1A1A6; --green: #30D158; --link: #2997FF;
-    background: var(--band); color: var(--label); padding: clamp(96px, 13vw, 176px) var(--gutter); text-align: center;
+  /* Closing: take the code or take the app */
+  .closing {
+    --label: #F5F5F7; --label-2: #A1A1A6; --surface: #1C1C1E; --fill: rgba(118, 118, 128, .26); --link: #2997FF; --sep: rgba(84, 84, 88, .6);
+    background: #000; color: var(--label); padding: clamp(96px, 12vw, 168px) var(--gutter) clamp(72px, 8vw, 112px);
   }
-  .finale .status { justify-content: center; color: var(--green); font-size: clamp(1.0625rem, 1.4vw, 1.25rem); }
-  .finale h2 { margin: 14px auto 0; max-width: 14ch; }
-  .finale .lede { margin: 20px auto 0; color: var(--label-2); }
-  .finale .store { justify-content: center; margin-top: clamp(32px, 5vw, 48px); text-align: left; }
-  .finale .gh-link { display: inline-flex; align-items: center; gap: 8px; margin-top: clamp(28px, 4vw, 40px); color: var(--label); font-weight: 600; font-size: 15px; }
+  .closing .in { max-width: 1440px; margin: 0 auto; }
+  .closing h2 { max-width: 11ch; }
+  .closing .lede { margin-top: 20px; color: var(--label-2); max-width: 36ch; }
+  .ways { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(16px, 2vw, 24px); margin-top: clamp(48px, 6vw, 72px); }
+  .way { min-width: 0; display: flex; flex-direction: column; gap: 12px; background: var(--surface); border-radius: 28px; padding: clamp(24px, 3vw, 40px); }
+  .way h3 { display: flex; align-items: center; gap: 12px; font-size: clamp(1.625rem, 2.4vw, 2.125rem); line-height: 1.1; letter-spacing: -.025em; }
+  .way h3 .mark, .way h3 .icon { font-size: .9em; }
+  .way > p { color: var(--label-2); max-width: 40ch; }
+  .clone { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 5px 5px 5px 16px; border-radius: 14px; background: #000; box-shadow: inset 0 0 0 1px var(--sep); }
+  .clone code { flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; white-space: nowrap; font: 14px/1.4 var(--mono); color: var(--label); }
+  .clone code::-webkit-scrollbar { display: none; }
+  .copy { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: 10px; background: var(--fill); color: var(--label); cursor: pointer; transition: background-color .2s; }
+  .copy:hover { background: rgba(118, 118, 128, .4); }
+  .copy .icon { font-size: 18px; }
+  .copy .done, .copy.ok .todo { display: none; }
+  .copy.ok .done { display: block; color: var(--green); }
+  .way .row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: auto; padding-top: 14px; }
+  .way .btn.gh { background: var(--label); color: #000; }
+  .way .btn.plain { color: var(--label); }
+  .way .store { margin-top: auto; padding-top: 14px; }
+  .way .store .say a { color: var(--link); }
+  @media (max-width: 900px) { .ways { grid-template-columns: minmax(0, 1fr); } }
+
+  /* The thread: the storage bar, unspooled down the page, ending in the footer bar */
+  .thread { position: absolute; top: 0; left: 0; z-index: 0; pointer-events: none; overflow: visible; display: none; }
+  .has-thread .thread { display: block; }
+  .thread path { fill: none; stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; }
+  .has-thread :is(.hero, .section, .closing) > *, .has-thread .site-foot > * { position: relative; z-index: 1; }
+  .has-thread .site-foot .fbar i { clip-path: inset(0 100% 0 0); transition: clip-path .9s var(--ease); }
+  .has-thread .site-foot .fbar.on i { clip-path: inset(0); }
+  .has-thread .site-foot .fbar.on i:nth-child(2) { transition-delay: .08s; }
+  .has-thread .site-foot .fbar.on i:nth-child(3) { transition-delay: .16s; }
+  .has-thread .site-foot .fbar.on i:nth-child(4) { transition-delay: .22s; }
+  .has-thread .site-foot .fbar.on i:nth-child(5) { transition-delay: .28s; }
+  .has-thread .site-foot .fbar.on i:nth-child(6) { transition-delay: .34s; }
+  body { position: relative; overflow-x: clip; }
   @media (prefers-reduced-motion: reduce) { .receipt li, .tick, .tick .icon, .legend li { transition: none; } }
 </style>
 </head>
@@ -215,8 +262,11 @@
   <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.6"/><path d="M3.5 9.8h17M8 3v4M16 3v4M8.5 14h.01M12 14h.01M15.5 14h.01M8.5 17h.01M12 17h.01" stroke-width="2.2"/></symbol>
   <symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.6M9.5 2.8h5M18.3 7.2l1.4-1.4"/></symbol>
   <symbol id="i-versus" viewBox="0 0 24 24"><rect x="2.5" y="5" width="8.5" height="14" rx="2.2"/><rect x="13" y="5" width="8.5" height="14" rx="2.2"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.4"/><path d="M15.5 5.6A2 2 0 0 0 13.6 4H6a2 2 0 0 0-2 2v7.6a2 2 0 0 0 1.6 1.9"/></symbol>
   <symbol id="i-drive" viewBox="0 0 24 24"><rect x="3.5" y="13" width="17" height="7" rx="2"/><path d="M5 13l2.2-7.5h9.6L19 13"/><path d="M16.5 16.5h.01" stroke-width="2.6"/></symbol>
 </svg>
+
+<svg class="thread" id="thread" aria-hidden="true"><defs><linearGradient id="thread-ink" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--blue)"/><stop offset=".28" stop-color="var(--mint)"/><stop offset=".52" stop-color="var(--yellow)"/><stop offset=".74" stop-color="var(--orange)"/><stop offset="1" stop-color="var(--pink)"/></linearGradient></defs><path stroke="url(#thread-ink)"/></svg>
 
 <header class="nav">
   <a class="brand" href="#top" aria-label="EvictLib home"><img src="icon.png" alt="" width="30" height="30">EvictLib</a>
@@ -233,12 +283,14 @@
   <section class="hero stage" id="stage" aria-labelledby="hero-h">
     <div class="pitch">
       <h1 id="hero-h">Free up your photo library.</h1>
-      <p class="sub">EvictLib finds what takes the most space and gives it back in a few taps. Everything happens on your iPhone.</p>
-      <div class="store">
-        <img src="badges/app-store.svg" width="144" height="48" alt="Download on the App Store">
-        <p class="say"><b>Coming soon to the App Store</b><a href="install/">Can’t wait? Install the preview</a></p>
+      <p class="sub">EvictLib finds what takes the most space and gives it back in a few taps. Free, open source, and everything happens on your iPhone.</p>
+      <div class="ctas">
+        <img class="badge" src="badges/app-store.svg" width="144" height="48" alt="Download on the App Store">
+        <a class="btn plain fork" href="https://github.com/vassilidev/EvictLib/fork"><svg class="mark" aria-hidden="true"><use href="#i-gh"/></svg>Fork on GitHub</a>
       </div>
+      <p class="say"><b>Coming soon to the App Store.</b> <a href="install/">Can’t wait? Install the preview</a></p>
     </div>
+    <div class="meter-wrap">
     <div class="meter" role="group" aria-label="Example library: how EvictLib frees space">
       <p class="status" id="status">
         <svg class="icon full" aria-hidden="true"><use href="#i-alert"/></svg><svg class="icon ok" aria-hidden="true"><use href="#i-check"/></svg>
@@ -266,6 +318,7 @@
         <p class="total num"><span>Freed in one session</span><b id="freed">40 GB</b></p>
         <p class="meta"><span>Example library</span><button class="replay" id="replay" type="button"><svg class="icon" aria-hidden="true"><use href="#i-replay"/></svg>Replay</button></p>
       </div>
+    </div>
     </div>
   </section>
 
@@ -297,7 +350,7 @@
   </section>
 
   <section class="section" id="features" aria-labelledby="features-h">
-    <h2 id="features-h">Every way to a lighter library.</h2>
+    <h2 id="features-h" style="max-width:13ch">Every way to a lighter library.</h2>
     <p class="lede" style="margin-top:22px">Each tool lists only what can free space, biggest first, and shows the savings before you tap.</p>
     <div class="sets">
       <section class="set" aria-labelledby="set-find">
@@ -349,7 +402,7 @@
   </section>
 
   <section class="section" id="safety" aria-labelledby="safety-h" style="padding-top:0">
-    <div class="split hold">
+    <div class="split">
       <div>
         <h2 id="safety-h">Never lose a memory.</h2>
         <p class="lede">Deleting is the easy part. EvictLib is built so you never regret it.</p>
@@ -364,24 +417,52 @@
     </div>
   </section>
 
-  <section class="finale" id="get" aria-labelledby="fin-h">
-    <p class="status free"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>40 GB available</p>
-    <h2 id="fin-h">Get your space back.</h2>
-    <p class="lede">Free on the App Store, for iPhone with iOS 17 or later.</p>
-    <div class="store">
-      <img src="badges/app-store.svg" width="144" height="48" alt="Download on the App Store">
-      <p class="say"><b>Coming soon to the App Store</b><a href="install/">Can’t wait? Install the preview</a></p>
+  <section class="closing" id="get" aria-labelledby="get-h">
+    <div class="in">
+      <h2 id="get-h">Fork it. Or download it.</h2>
+      <p class="lede">EvictLib is free and open source. Take the code, or take the app.</p>
+      <div class="ways">
+        <div class="way">
+          <h3><svg class="mark" aria-hidden="true"><use href="#i-gh"/></svg>Fork it</h3>
+          <p>MIT licensed. Read every line, change what you like, build your own with Xcode.</p>
+          <div class="clone"><code id="clone">git clone https://github.com/vassilidev/EvictLib.git</code><button class="copy" id="copy" type="button" aria-label="Copy the clone command"><svg class="icon todo" aria-hidden="true"><use href="#i-copy"/></svg><svg class="icon done" aria-hidden="true"><use href="#i-tick"/></svg></button></div>
+          <div class="row">
+            <a class="btn gh" href="https://github.com/vassilidev/EvictLib/fork"><svg class="mark" aria-hidden="true"><use href="#i-gh"/></svg>Fork on GitHub</a>
+            <a class="btn plain" href="https://github.com/vassilidev/EvictLib">Star the repo</a>
+          </div>
+        </div>
+        <div class="way">
+          <h3><svg class="icon" aria-hidden="true"><use href="#i-phone"/></svg>Download it</h3>
+          <p>Free for iPhone, iOS 17 or later. Nothing to set up, no account.</p>
+          <div class="store">
+            <img src="badges/app-store.svg" width="144" height="48" alt="Download on the App Store">
+            <p class="say"><b>Coming soon to the App Store</b><a href="install/">Can’t wait? Install the preview</a></p>
+          </div>
+        </div>
+      </div>
     </div>
-    <a class="gh-link" href="https://github.com/vassilidev/EvictLib"><svg class="mark" aria-hidden="true"><use href="#i-gh"/></svg>Open source on GitHub</a>
   </section>
 </main>
 
-<footer>
-  <div class="row">
-    <span>EvictLib, made by <a class="me" href="https://github.com/vassilidev">Vassili JOFFROY</a> · © 2026 TFA The Forge Agency</span>
-    <nav aria-label="Legal"><a href="privacy/">Privacy</a><a href="support/">Support</a><a href="legal/">Legal notice</a><a href="https://github.com/vassilidev/EvictLib/blob/main/LICENSE">MIT License</a></nav>
+<footer class="site-foot">
+  <div class="in">
+    <div class="fbar" aria-hidden="true"><i style="background:var(--pink); flex-basis:41%"></i><i style="background:var(--blue); flex-basis:19%"></i><i style="background:var(--yellow); flex-basis:7%"></i><i style="background:var(--orange); flex-basis:4.5%"></i><i style="background:var(--mint); flex-basis:2.5%"></i><i style="background:var(--gray); flex-basis:26%"></i></div>
+    <div class="fgrid">
+      <div class="fbrand">
+        <a class="brand" href=""><img src="icon.png" alt="" width="30" height="30">EvictLib</a>
+        <p>Free up your photo library. Open source, and everything happens on your iPhone.</p>
+        <div class="store"><img src="badges/app-store.svg" width="120" height="40" alt="Download on the App Store"><p class="say"><b>Coming soon</b><a href="install/">Install the preview</a></p></div>
+      </div>
+      <nav aria-label="Product"><h2>Product</h2><a href="#features">Features</a><a href="#safety">Safety</a><a href="install/">Install the preview</a></nav>
+      <nav aria-label="Open source"><h2>Open source</h2><a href="https://github.com/vassilidev/EvictLib">GitHub</a><a href="https://github.com/vassilidev/EvictLib/fork">Fork it</a><a href="https://github.com/vassilidev/EvictLib/issues">Issues</a><a href="https://github.com/vassilidev/EvictLib/blob/main/LICENSE">MIT License</a></nav>
+      <nav aria-label="Help and legal"><h2>Help and legal</h2><a href="support/">Support</a><a href="privacy/">Privacy</a><a href="legal/">Legal notice</a></nav>
+    </div>
+    <div class="fsmall">
+      <span>Made by <a class="me" href="https://github.com/vassilidev">Vassili JOFFROY</a> · © 2026 TFA The Forge Agency</span>
+      <span class="tm">Apple, the Apple logo and iPhone are trademarks of Apple Inc., registered in the U.S. and other countries and regions. App Store is a service mark of Apple Inc. EvictLib is not affiliated with Apple.</span>
+    </div>
   </div>
-  <div class="row"><p class="tm">Apple, the Apple logo and iPhone are trademarks of Apple Inc., registered in the U.S. and other countries and regions. App Store is a service mark of Apple Inc. EvictLib is not affiliated with Apple.</p></div>
+  <div class="fmark" aria-hidden="true"></div>
 </footer>
 
 <script>
@@ -463,6 +544,85 @@
   rail.addEventListener('scroll', sync, { passive: true });
   addEventListener('resize', sync);
   sync();
+
+  // Copy the clone command.
+  const copy = document.getElementById('copy');
+  copy.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(document.getElementById('clone').textContent);
+      copy.classList.add('ok');
+      setTimeout(() => copy.classList.remove('ok'), 1600);
+    } catch (e) { /* clipboard refused: the command stays selectable */ }
+  });
+
+  // The thread: one stroke from behind the meter to the footer bar, routed around the text
+  // from the real layout, and drawn down to a little below the middle of the screen as you scroll.
+  const thread = document.getElementById('thread');
+  const tpath = thread.querySelector('path');
+  const ink = document.getElementById('thread-ink');
+  const fbar = document.querySelector('.site-foot .fbar');
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const wide = matchMedia('(min-width: 1024px)');
+  const N = 400;
+  let len = 0, ys = [], tick = 0;
+  const q = sel => document.querySelector(sel);
+  const box = el => { const r = el.getBoundingClientRect(); return { l: r.left + scrollX, r: r.right + scrollX, t: r.top + scrollY, b: r.bottom + scrollY, w: r.width, h: r.height }; };
+  function route(W) {
+    const hero = box(q('.hero')), pitch = box(q('.pitch')), card = box(q('.meter')), h2 = box(q('#features-h'));
+    const sets = box(q('.sets')), list = box(q('#safety .group')), closing = box(q('#get')), ways = box(q('.ways')), fb = box(fbar);
+    const lane = ways.r - ways.w * .22;
+    return [
+      [card.l + card.w * .5, card.t + card.h * .5],
+      [(pitch.r + card.l) / 2, card.b - card.h * .18],
+      [pitch.l + pitch.w * .3, hero.b - 28],
+      [h2.r + (W - h2.r) * .45, h2.t + h2.h * .5],
+      [sets.l + sets.w * .8, sets.t + sets.h * .3],
+      [sets.l + sets.w * .8, sets.b - 40],
+      [list.l + list.w * .62, list.t + list.h * .35],
+      [list.l + list.w * .62, list.b - 40],
+      [lane, closing.t + (ways.t - closing.t) * .5],
+      [lane, ways.b - 60],
+      [lane - 60, fb.t - 36],
+      [W * .24, fb.t + fb.h / 2]
+    ];
+  }
+  // Catmull-Rom through the points, as cubic Béziers.
+  function curve(p) {
+    let d = `M${p[0][0]},${p[0][1]}`;
+    for (let i = 0; i < p.length - 1; i++) {
+      const a = p[i - 1] || p[i], b = p[i], c = p[i + 1], e = p[i + 2] || c;
+      d += `C${b[0] + (c[0] - a[0]) / 6},${b[1] + (c[1] - a[1]) / 6} ${c[0] - (e[0] - b[0]) / 6},${c[1] - (e[1] - b[1]) / 6} ${c[0]},${c[1]}`;
+    }
+    return d;
+  }
+  function lay() {
+    const on = wide.matches;
+    document.documentElement.classList.toggle('has-thread', on);
+    if (!on) { len = 0; return; }
+    const W = document.documentElement.clientWidth, H = document.documentElement.scrollHeight;
+    thread.setAttribute('width', W); thread.setAttribute('height', H); thread.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    const pts = route(W);
+    ink.setAttribute('y2', pts[pts.length - 1][1]);
+    tpath.setAttribute('d', curve(pts));
+    len = tpath.getTotalLength();
+    ys = [];
+    for (let i = 0, top = 0; i <= N; i++) { top = Math.max(top, tpath.getPointAtLength(len * i / N).y); ys.push(top); }
+    tpath.style.strokeDasharray = len;
+    trace();
+  }
+  function trace() {
+    tick = 0;
+    if (!len) return;
+    const y = still.matches ? Infinity : scrollY + innerHeight * .78;
+    let lo = 0, hi = N;
+    while (lo < hi) { const m = (lo + hi + 1) >> 1; if (ys[m] <= y) lo = m; else hi = m - 1; }
+    tpath.style.strokeDashoffset = len * (1 - lo / N);
+    fbar.classList.toggle('on', lo === N);
+  }
+  addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(trace); }, { passive: true });
+  new ResizeObserver(lay).observe(document.body);
+  wide.addEventListener('change', lay);
+  lay();
 })();
 </script>
 </body>
