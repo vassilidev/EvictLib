@@ -117,6 +117,8 @@ h2 { font-size: clamp(2.5rem, 5.6vw, 5rem); line-height: 1.02; letter-spacing: -
 .summary { margin-top: clamp(40px, 6vw, 64px); max-width: 760px; }
 .summary .group b { font-size: 17px; }
 .summary .group span.d { font-size: 15px; }
+.acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.acts .btn { margin: 0; }
 .qa { margin-top: 0; }
 .qa details { border-top: .5px solid var(--sep); }
 .qa details:last-child { border-bottom: .5px solid var(--sep); }

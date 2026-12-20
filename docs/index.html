@@ -159,28 +159,32 @@
   .split .lede { margin-top: 22px; }
   @media (max-width: 900px) { .split { grid-template-columns: 1fr; } }
 
-  /* Every tool: a bento of cards, each with a small live picture of the app */
+  /* Every tool: a compact bento. Each card loops a small scene of the app while it is on screen. */
   .bento {
-    list-style: none; margin: clamp(48px, 6vw, 80px) 0 0; padding: 0;
-    display: grid; gap: 20px; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(18rem, auto);
-    grid-template-areas: "big big comp comp" "big big sim swipe" "find find live remind" "play play hist remind";
+    list-style: none; margin: clamp(40px, 5vw, 64px) 0 0; padding: 0;
+    display: grid; gap: 16px; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 18rem;
+    grid-template-areas: "big big comp swipe" "sim live find find" "play play remind hist";
   }
-  .b-big { grid-area: big; } .b-comp { grid-area: comp; } .b-sim { grid-area: sim; } .b-swipe { grid-area: swipe; } .b-find { grid-area: find; }
-  .b-live { grid-area: live; } .b-remind { grid-area: remind; } .b-hist { grid-area: hist; } .b-play { grid-area: play; }
+  .b-big { grid-area: big; } .b-comp { grid-area: comp; } .b-swipe { grid-area: swipe; } .b-sim { grid-area: sim; } .b-live { grid-area: live; }
+  .b-find { grid-area: find; } .b-play { grid-area: play; } .b-remind { grid-area: remind; } .b-hist { grid-area: hist; }
   .bento > li {
-    position: relative; display: flex; flex-direction: column; min-width: 0; overflow: hidden; isolation: isolate;
-    padding: 26px 26px 0; border-radius: 28px; background: var(--surface);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 24px 48px -36px rgba(0, 0, 0, .3);
-    transform: perspective(1400px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .6s var(--ease);
+    position: relative; display: flex; flex-direction: column; min-width: 0; overflow: hidden;
+    padding: 20px; border-radius: 26px; background: var(--surface);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 18px 36px -30px rgba(0, 0, 0, .3);
+    transform: perspective(1200px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .6s var(--ease);
   }
   .bento > li.tilt { transition-duration: .15s; }
-  .bento .kind { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; color: var(--label-2); }
-  .tile { flex: none; width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center; color: #fff; background: var(--c) linear-gradient(rgba(255, 255, 255, .16), rgba(255, 255, 255, 0)); }
-  .tile .icon { font-size: 17px; stroke-width: 2.1; }
-  .new { display: inline-block; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--link) 14%, transparent); color: var(--link); font-size: 12px; font-weight: 600; }
-  .bento h3 { margin-top: 16px; font-size: clamp(1.375rem, 1.8vw, 1.75rem); line-height: 1.15; letter-spacing: -.022em; text-wrap: balance; }
-  .bento li > p:not(.kind) { margin-top: 8px; max-width: 38ch; font-size: 15px; line-height: 1.45; color: var(--label-2); text-wrap: pretty; }
-  .vig { position: relative; margin-top: auto; padding: 24px 0 26px; }
+  .bento .hd { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .bento h3 { min-width: 0; font-size: 19px; font-weight: 600; line-height: 1.2; letter-spacing: -.012em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bento .hd .new { margin-left: auto; }
+  .bento li > p { margin-top: 6px; font-size: 14px; line-height: 1.4; color: var(--label-2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .tile { flex: none; width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; color: #fff; background: var(--c) linear-gradient(rgba(255, 255, 255, .16), rgba(255, 255, 255, 0)); }
+  .tile .icon { font-size: 16px; stroke-width: 2.1; }
+  .new { flex: none; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--link) 14%, transparent); color: var(--link); font-size: 12px; font-weight: 600; }
+  .stage { position: relative; flex: 1; min-height: 0; margin-top: 14px; border-radius: 16px; background: var(--bg); overflow: hidden; }
+  .bento .stage * { animation-timing-function: cubic-bezier(.4, 0, .2, 1); animation-iteration-count: infinite; animation-fill-mode: both; }
+  .bento .stage .mq .track { animation-timing-function: linear; }
+  .js .bento > li:not(.live) .stage * { animation-play-state: paused; }
 
   /* A photo, drawn: sky, sun, two hills */
   .ph {
@@ -190,132 +194,157 @@
       radial-gradient(circle at var(--sx) var(--sy), var(--sun) 0 11%, transparent 11.6%),
       radial-gradient(170% 95% at 10% 122%, var(--h2) 0 57%, transparent 57.6%),
       radial-gradient(150% 85% at 92% 128%, var(--h1) 0 57%, transparent 57.6%),
-      linear-gradient(var(--sky), var(--sky2));
+      linear-gradient(var(--sky), var(--sky2)) var(--sky);
   }
   .ph.dusk { --sky: #FF7A5C; --sky2: #FFC870; --sun: #FFF1C4; --h1: #9A5287; --h2: #5A2D66; }
-  .ph.night { --sky: #0B1A4A; --sky2: #2F52A8; --sun: #F3F0DF; --h1: #182452; --h2: #0C1333; --sx: 26%; --sy: 24%; }
+  .ph.night { --sky: #0B1A4A; --sky2: #2F52A8; --sun: transparent; --h1: #182452; --h2: #0C1333; }
   .ph.snow { --sky: #86B4F0; --sky2: #EEF5FF; --sun: #FFFFFF; --h1: #FFFFFF; --h2: #C8D6EA; }
   .ph.sea { --sky: #3FAAF0; --sky2: #BEE6FF; --h1: #F2DCAE; --h2: #1679C9; --sx: 24%; }
-  .ph em { position: absolute; font-style: normal; font-weight: 600; text-shadow: 0 1px 2px rgba(0, 0, 0, .45); }
+  .stage em { position: absolute; font-style: normal; font-weight: 600; padding: 2px 7px; border-radius: 999px; background: rgba(0, 0, 0, .62); color: #fff; font-size: 11px; font-variant-numeric: tabular-nums; }
 
-  .v-big { display: grid; gap: 14px; }
-  .mhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  .mhead p { font-size: 13px; font-weight: 500; color: var(--label-2); font-variant-numeric: tabular-nums; }
-  .mseg { display: flex; padding: 2px; border-radius: 9px; background: var(--fill); font-size: 13px; font-weight: 500; }
-  .mseg span { padding: 5px 16px; border-radius: 7px; }
-  .mseg .on { background: var(--seg-on); font-weight: 600; box-shadow: 0 3px 8px rgba(0, 0, 0, .12); }
-  .mlist { list-style: none; margin: 0; padding: 0; border-radius: 16px; background: var(--bg); }
-  .mlist li { position: relative; display: flex; align-items: center; gap: 12px; padding: 10px 16px 10px 10px; transition: opacity .5s var(--ease), translate .7s var(--ease); }
-  .js .mlist li { opacity: 0; translate: 0 14px; }
-  .mlist li + li::before { content: ""; position: absolute; top: 0; right: 0; left: 66px; border-top: .5px solid var(--sep); }
-  .mlist li:nth-child(2) { transition-delay: .08s; } .mlist li:nth-child(3) { transition-delay: .16s; } .mlist li:nth-child(4) { transition-delay: .24s; } .mlist li:nth-child(5) { transition-delay: .32s; } .mlist li:nth-child(6) { transition-delay: .4s; } .mlist li:nth-child(7) { transition-delay: .48s; }
-  .on .mlist li { opacity: 1; translate: 0 0; }
-  .mlist .ph { flex: none; width: 44px; height: 44px; border-radius: 8px; }
-  .mlist .ph em { right: 3px; bottom: 3px; padding: 1px 4px; border-radius: 4px; background: rgba(0, 0, 0, .62); font-size: 10px; text-shadow: none; }
-  .mlist .nm { flex: 1; min-width: 0; display: grid; }
-  .mlist .nm b { font-size: 15px; font-weight: 600; }
-  .mlist .nm small { font-size: 12px; color: var(--label-2); }
-  .mlist .sz { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  /* Largest Items: the top row swipes to Delete, the list moves up */
+  .ll { animation: ll 6.4s; }
+  .row { position: relative; height: 52px; }
+  .row + .row .cell { box-shadow: inset 0 .5px 0 var(--sep); }
+  .row .del { position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-end; gap: 6px; padding-right: 16px; background: var(--red); color: #fff; font-size: 13px; font-weight: 600; opacity: 0; }
+  .row .del .icon { font-size: 16px; }
+  .cell { position: relative; height: 100%; display: flex; align-items: center; gap: 12px; padding: 0 16px 0 10px; background: var(--bg); }
+  .r1 .cell { animation: swipe-row 6.4s; }
+  .r1 .del { animation: del 6.4s; }
+  .cell .ph { flex: none; width: 36px; height: 36px; border-radius: 7px; }
+  .cell .ph em { right: 2px; bottom: 2px; padding: 0 3px; border-radius: 3px; font-size: 9px; }
+  .cell .nm { flex: 1; min-width: 0; display: grid; }
+  .cell .nm b { font-size: 14px; font-weight: 600; }
+  .cell .nm small { font-size: 12px; color: var(--label-2); }
+  .cell .sz { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .s-big .gain { position: absolute; right: 12px; bottom: 12px; padding: 5px 11px; border-radius: 999px; background: var(--green); color: #fff; font-size: 13px; font-weight: 600; box-shadow: 0 6px 16px -6px rgba(0, 0, 0, .4); opacity: 0; animation: gain 6.4s; }
+  @keyframes ll { 0% { opacity: 0; translate: 0 6px; } 5%, 58% { opacity: 1; translate: 0 0; } 68%, 90% { opacity: 1; translate: 0 -52px; } 98%, 100% { opacity: 0; translate: 0 -52px; } }
+  @keyframes swipe-row { 0%, 20% { translate: 0; } 30%, 40% { translate: -32%; } 52%, 100% { translate: -104%; } }
+  @keyframes del { 0%, 22% { opacity: 0; } 28%, 60% { opacity: 1; } 68%, 100% { opacity: 0; } }
+  @keyframes gain { 0%, 54% { opacity: 0; scale: .8; } 60%, 88% { opacity: 1; scale: 1; } 96%, 100% { opacity: 0; scale: 1; } }
 
-  .v-comp { display: grid; gap: 14px; }
-  .cmp { display: grid; grid-template-columns: 52px minmax(0, 1fr) 76px; align-items: center; gap: 14px; font-size: 13px; font-weight: 500; color: var(--label-2); }
-  .cmp b { justify-self: end; font-size: 17px; color: var(--label); font-variant-numeric: tabular-nums; }
-  .cmp .bar { display: block; height: 16px; border-radius: 8px; background: var(--fill); overflow: hidden; }
+  /* Compress: the After bar shrinks */
+  .s-comp { display: grid; align-content: center; gap: 16px; padding: 16px; }
+  .cmp { display: grid; grid-template-columns: 1fr auto; align-items: baseline; row-gap: 7px; font-size: 13px; font-weight: 500; color: var(--label-2); }
+  .cmp b { position: relative; font-size: 16px; color: var(--label); font-variant-numeric: tabular-nums; }
+  .cmp .bar { grid-column: 1 / -1; display: block; height: 12px; border-radius: 6px; background: var(--fill); overflow: hidden; }
   .cmp .bar i { display: block; height: 100%; border-radius: inherit; background: var(--pink); transform-origin: left; }
-  .cmp.after .bar i { background: var(--teal); transition: transform 1.4s var(--ease) .4s; }
-  .cmp.after b { color: var(--green); transition: opacity .5s 1.2s; }
-  .js .cmp.after b { opacity: 0; }
-  .b-comp.on .cmp.after .bar i { transform: scaleX(.23); }
-  .b-comp.on .cmp.after b { opacity: 1; }
+  .cmp.after .bar i { background: var(--teal); transform: scaleX(.23); animation: shrink 5.2s; }
+  .cmp.after .v1 { position: absolute; right: 0; opacity: 0; animation: fade-out 5.2s; }
+  .cmp.after .v2 { color: var(--green); animation: fade-in 5.2s; }
+  @keyframes shrink { 0%, 16% { transform: scaleX(1); } 46%, 86% { transform: scaleX(.23); } 100% { transform: scaleX(1); } }
+  @keyframes fade-out { 0%, 36% { opacity: 1; } 44%, 88% { opacity: 0; } 96%, 100% { opacity: 1; } }
+  @keyframes fade-in { 0%, 36% { opacity: 0; } 44%, 88% { opacity: 1; } 96%, 100% { opacity: 0; } }
 
-  .v-sim { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-  .v-sim .ph { aspect-ratio: 4 / 3; border-radius: 10px; }
-  .v-sim .soft { filter: blur(1.2px) saturate(.85); }
-  .v-sim .best { left: 6px; top: 6px; padding: 2px 8px; border-radius: 999px; background: rgba(0, 0, 0, .62); font-size: 11px; text-shadow: none; }
-  .pick { position: absolute; right: 6px; bottom: 6px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; box-shadow: inset 0 0 0 1.5px #fff; background: rgba(0, 0, 0, .18); transition: background-color .3s, box-shadow .3s; }
-  .pick .icon { font-size: 14px; stroke-width: 3; opacity: 0; scale: .5; transition: opacity .3s, scale .4s var(--ease); }
-  .on .pick { background: var(--blue); box-shadow: inset 0 0 0 1.5px #fff, 0 1px 3px rgba(0, 0, 0, .3); }
-  .on .pick .icon { opacity: 1; scale: 1; }
-  .v-sim .ph:nth-child(2) .pick, .v-sim .ph:nth-child(2) .pick .icon { transition-delay: .5s; }
-  .v-sim .ph:nth-child(3) .pick, .v-sim .ph:nth-child(3) .pick .icon { transition-delay: .75s; }
-  .v-sim .ph:nth-child(4) .pick, .v-sim .ph:nth-child(4) .pick .icon { transition-delay: 1s; }
+  /* Swipe: the front card flies left, the next one comes up */
+  .s-swipe .card { position: absolute; left: 50%; top: 50%; width: 96px; height: 128px; margin: -56px 0 0 -48px; border-radius: 12px; box-shadow: 0 10px 22px -12px rgba(0, 0, 0, .5); }
+  .s-swipe .card em { left: 6px; top: 6px; font-size: 10px; }
+  .s-swipe .c3 { transform: translateY(-16px) scale(.86); }
+  .s-swipe .c2 { transform: translateY(-8px) scale(.93); animation: next 5.2s; }
+  .s-swipe .c1 { animation: fling 5.2s; }
+  .s-swipe .bin { position: absolute; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--red) 60%, transparent); opacity: 0; animation: bin 5.2s; }
+  .s-swipe .bin .icon { font-size: 32px; color: #fff; }
+  @keyframes fling { 0%, 14% { transform: none; opacity: 1; } 24% { transform: translateX(-12px) rotate(-5deg); opacity: 1; } 40%, 86% { transform: translateX(-190%) rotate(-22deg); opacity: 0; } 87% { transform: translateY(-8px) scale(.93); opacity: 0; } 100% { transform: none; opacity: 1; } }
+  @keyframes bin { 0%, 16% { opacity: 0; } 26%, 40% { opacity: 1; } 41%, 100% { opacity: 0; } }
+  @keyframes next { 0%, 30% { transform: translateY(-8px) scale(.93); } 46%, 86% { transform: none; } 100% { transform: translateY(-8px) scale(.93); } }
 
-  .v-swipe { height: 232px; }
-  .v-swipe .card { position: absolute; left: 50%; top: 34px; width: min(132px, 60%); aspect-ratio: 3 / 4; margin-left: calc(min(132px, 60%) / -2); border-radius: 14px; box-shadow: 0 10px 24px -12px rgba(0, 0, 0, .45); transition: transform .6s var(--ease) 1.1s; }
-  .v-swipe .card em { left: 8px; top: 8px; padding: 2px 7px; border-radius: 999px; background: rgba(0, 0, 0, .62); font-size: 11px; text-shadow: none; }
-  .v-swipe .c3 { transform: translateY(-24px) scale(.86); }
-  .v-swipe .c2 { transform: translateY(-12px) scale(.93); }
-  .v-swipe .bin { position: absolute; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--red) 55%, transparent); opacity: 0; transition: opacity .3s .5s; }
-  .v-swipe .bin .icon { font-size: 40px; color: #fff; }
-  @media (prefers-reduced-motion: no-preference) {
-    .b-swipe.on .c1 { animation: fling 1s var(--ease) .5s forwards; }
-    .b-swipe.on .bin { opacity: 1; }
-    .b-swipe.on .c2 { transform: none; }
-    .b-swipe.on .c3 { transform: translateY(-12px) scale(.93); }
-  }
-  @keyframes fling { 30% { transform: translateX(-12%) rotate(-4deg); } to { transform: translateX(-190%) translateY(20px) rotate(-18deg); opacity: 0; } }
+  /* Similar Photos: three get picked, then go; the best one stays */
+  .s-sim { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 8px; }
+  .s-sim .ph { border-radius: 9px; }
+  .s-sim .soft { filter: blur(1.2px) saturate(.85); }
+  .s-sim .best { left: 6px; top: 6px; }
+  .s-sim .go { animation: gone 6s; }
+  .pick { position: absolute; right: 6px; bottom: 6px; width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px #fff; background: rgba(0, 0, 0, .18); }
+  .pick b { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%; background: var(--blue); box-shadow: inset 0 0 0 1.5px #fff; }
+  .pick .icon { font-size: 12px; stroke-width: 3; color: #fff; }
+  .p1 b { animation: pick1 6s; } .p2 b { animation: pick2 6s; } .p3 b { animation: pick3 6s; }
+  @keyframes pick1 { 0%, 12% { opacity: 0; scale: .4; } 18%, 92% { opacity: 1; scale: 1; } 98%, 100% { opacity: 0; scale: .4; } }
+  @keyframes pick2 { 0%, 20% { opacity: 0; scale: .4; } 26%, 92% { opacity: 1; scale: 1; } 98%, 100% { opacity: 0; scale: .4; } }
+  @keyframes pick3 { 0%, 28% { opacity: 0; scale: .4; } 34%, 92% { opacity: 1; scale: 1; } 98%, 100% { opacity: 0; scale: .4; } }
+  @keyframes gone { 0%, 48% { opacity: 1; scale: 1; } 58%, 88% { opacity: .16; scale: .9; } 96%, 100% { opacity: 1; scale: 1; } }
 
-  .v-live .ph { height: 180px; border-radius: 16px; }
-  .v-live .badge { left: 10px; top: 10px; display: flex; align-items: center; gap: 5px; padding: 3px 9px 3px 6px; border-radius: 999px; background: rgba(255, 255, 255, .88); color: #000; font-size: 11px; letter-spacing: .04em; text-shadow: none; }
-  .v-live .badge .icon { font-size: 15px; transition: opacity .3s 1.1s; }
-  .v-live .size { position: absolute; right: 10px; bottom: 10px; padding: 3px 9px; border-radius: 999px; background: rgba(0, 0, 0, .62); font-size: 12px; font-variant-numeric: tabular-nums; }
-  .v-live :is(.badge, .size) span { transition: opacity .3s 1.1s; }
-  .v-live :is(.badge, .size) .b { position: absolute; opacity: 0; }
-  .v-live .size .b { right: 9px; }
-  .v-live .badge .b { left: 26px; }
-  .b-live.on :is(.badge, .size) .a, .b-live.on .badge .icon { opacity: 0; }
-  .b-live.on :is(.badge, .size) .b { opacity: 1; }
-  .b-live.on .badge .b { left: 9px; }
-  .b-live.on .size { background: color-mix(in srgb, var(--green) 85%, #000); }
+  /* Live Photos: the picture moves, then becomes a still and loses half its weight */
+  .s-live .ph { position: absolute; inset: 0; animation: breathe 5.2s; }
+  .s-live .badge { left: 10px; top: 10px; display: flex; align-items: center; gap: 5px; padding: 3px 9px 3px 6px; background: rgba(255, 255, 255, .9); color: #000; letter-spacing: .04em; }
+  .s-live .badge .icon { font-size: 14px; animation: fade-out 5.2s; }
+  .s-live .size { right: 10px; bottom: 10px; padding: 3px 9px; font-size: 12px; background: #1E7B34; animation: weigh 5.2s; }
+  .s-live .a { animation: fade-out 5.2s; }
+  .s-live .b { position: absolute; animation: fade-in 5.2s; }
+  .s-live .badge .b { left: 9px; }
+  .s-live .size .b { right: 9px; }
+  .s-live .a, .s-live .badge .icon { opacity: 0; }
+  @keyframes breathe { 0% { scale: 1.1; } 38%, 100% { scale: 1; } }
+  @keyframes weigh { 0%, 36% { background: rgba(0, 0, 0, .62); } 44%, 88% { background: #1E7B34; } 96%, 100% { background: rgba(0, 0, 0, .62); } }
 
-  .v-find { display: grid; gap: 10px; margin-inline: -26px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); }
-  .v-find .row { overflow: hidden; }
-  .v-find .track { display: flex; gap: 10px; width: max-content; animation: drift 46s linear infinite; }
-  .v-find .row:nth-child(2) .track { animation-direction: reverse; animation-duration: 54s; }
-  .v-find .row:nth-child(3) .track { animation-duration: 38s; }
+  /* Everything else: rows of kinds drift by */
+  .s-find { display: grid; align-content: center; gap: 8px; padding-block: 12px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
+  .mq { overflow: hidden; }
+  .mq .track { display: flex; gap: 8px; width: max-content; animation: drift 44s linear infinite; }
+  .mq:nth-child(2) .track { animation-direction: reverse; animation-duration: 52s; }
+  .mq:nth-child(3) .track { animation-duration: 36s; }
   .b-find:hover .track { animation-play-state: paused; }
-  @keyframes drift { to { transform: translateX(calc(-50% - 5px)); } }
-  .chip { display: inline-flex; align-items: center; gap: 8px; padding: 5px 14px 5px 5px; border-radius: 999px; background: var(--bg); font-size: 14px; font-weight: 500; white-space: nowrap; }
-  .chip .tile { width: 26px; height: 26px; border-radius: 50%; }
-  .chip .tile .icon { font-size: 15px; }
+  @keyframes drift { to { transform: translateX(calc(-50% - 4px)); } }
+  .chip { display: inline-flex; align-items: center; gap: 7px; padding: 4px 12px 4px 4px; border-radius: 999px; background: var(--surface); font-size: 13px; font-weight: 500; white-space: nowrap; }
+  .chip .tile { width: 24px; height: 24px; border-radius: 50%; }
+  .chip .tile .icon { font-size: 14px; }
 
-  .v-remind { flex: 1; display: flex; padding-bottom: 0; margin-inline: -8px; }
-  .ph.lock { --sun: transparent; }
-  .lock { flex: 1; min-height: 300px; display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 20px 12px; border-radius: 22px 22px 0 0; text-align: center; }
-  .lock .clock { font-size: 56px; font-weight: 600; line-height: 1; letter-spacing: -.02em; }
-  .lock .date { margin-bottom: 14px; font-size: 14px; font-weight: 500; }
-  .note { display: flex; gap: 10px; padding: 10px 12px; border-radius: 18px; text-align: left; background: rgba(246, 246, 248, .86); color: #000; -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); transition: opacity .5s var(--ease), translate .7s var(--ease), scale .7s var(--ease); }
-  .note img { flex: none; width: 30px; height: 30px; border-radius: 7px; }
-  .note div { min-width: 0; font-size: 13px; line-height: 1.3; }
-  .note p { display: flex; gap: 8px; }
-  .note b { flex: 1; font-weight: 600; }
-  .note small { color: #3C3C43; font-size: 12px; }
-  .js .note { opacity: 0; translate: 0 -18px; scale: .96; }
-  .n2 { transition-delay: .7s; }
-  .on .note { opacity: 1; translate: 0 0; scale: 1; }
+  /* Play: ten dots fill, the streak goes up */
+  .s-play { display: grid; align-content: center; gap: 16px; padding: 16px 18px; }
+  .daily { display: flex; align-items: center; gap: 16px; }
+  .dots { flex: 1; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 8px; }
+  .dots i { aspect-ratio: 1; max-width: 26px; border-radius: 50%; background: var(--orange); animation: dot 6s; animation-delay: calc(var(--n) * .2s); }
+  .streak { position: relative; display: flex; align-items: center; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .streak .icon { margin-right: 5px; color: var(--orange); font-size: 18px; animation: flame 6s; }
+  .streak .a { animation: fade-out 6s; opacity: 0; }
+  .streak .b { position: absolute; left: 23px; animation: fade-in 6s; }
+  .games { display: flex; flex-wrap: wrap; gap: 6px; }
+  @keyframes dot { 0%, 4% { background: var(--fill); scale: .8; } 9%, 92% { background: var(--orange); scale: 1; } 98%, 100% { background: var(--fill); scale: .8; } }
+  @keyframes flame { 0%, 42% { scale: 1; } 48% { scale: 1.4; } 56%, 100% { scale: 1; } }
 
-  .v-hist .tot { display: grid; gap: 2px; }
-  .v-hist small { font-size: 13px; font-weight: 500; color: var(--label-2); }
-  .v-hist b { font-size: clamp(2.5rem, 3.6vw, 3.25rem); line-height: 1.05; letter-spacing: -.03em; color: var(--green); font-variant-numeric: tabular-nums; }
+  /* Reminders: two notifications drop on the lock screen */
+  .s-remind { display: flex; flex-direction: column; gap: 6px; padding: 12px 10px 10px; color: #fff; text-align: center; }
+  .s-remind .clock { font-size: 34px; font-weight: 600; line-height: 1; letter-spacing: -.02em; margin-bottom: 4px; }
+  .note { display: flex; gap: 8px; padding: 8px 10px; border-radius: 14px; text-align: left; background: rgba(246, 246, 248, .9); color: #000; }
+  .note img { flex: none; width: 26px; height: 26px; border-radius: 6px; }
+  .note div { min-width: 0; font-size: 12px; line-height: 1.3; }
+  .note p { display: flex; gap: 6px; }
+  .note p + p { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .note b { flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .note small { color: #3C3C43; font-size: 11px; }
+  .n1 { animation: drop1 7s; } .n2 { animation: drop2 7s; }
+  @keyframes drop1 { 0%, 6% { opacity: 0; translate: 0 -14px; scale: .95; } 14%, 88% { opacity: 1; translate: 0 0; scale: 1; } 96%, 100% { opacity: 0; translate: 0 0; scale: 1; } }
+  @keyframes drop2 { 0%, 30% { opacity: 0; translate: 0 -14px; scale: .95; } 38%, 88% { opacity: 1; translate: 0 0; scale: 1; } 96%, 100% { opacity: 0; translate: 0 0; scale: 1; } }
 
-  .v-play { display: grid; gap: 18px; }
-  .daily { display: flex; align-items: center; gap: 18px; }
-  .dots { flex: 1; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 8px; }
-  .dots li { aspect-ratio: 1; max-width: 30px; border-radius: 50%; background: var(--fill); transition: background-color .3s calc(var(--n) * .12s + .3s), scale .4s var(--ease) calc(var(--n) * .12s + .3s); scale: .8; }
-  .on .dots li { background: var(--orange); scale: 1; }
-  .streak { flex: none; display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 600; }
-  .streak .icon { color: var(--orange); font-size: 20px; }
-  .games { display: flex; flex-wrap: wrap; gap: 8px; }
+  /* History: the sessions stack up into the total */
+  .s-hist { display: flex; flex-direction: column; padding: 14px 16px 0; }
+  .s-hist .tot { display: grid; }
+  .s-hist small { font-size: 12px; font-weight: 500; color: var(--label-2); }
+  .s-hist .tot b { font-size: 30px; line-height: 1.1; letter-spacing: -.02em; color: var(--green); font-variant-numeric: tabular-nums; }
+  .bars { flex: 1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); align-items: end; gap: 6px; margin-top: 10px; }
+  .bars i { height: var(--h); border-radius: 5px 5px 0 0; background: var(--green); opacity: .85; transform-origin: bottom; animation: grow 6s; animation-delay: calc(var(--n) * .08s); }
+  @keyframes grow { 0%, 4% { transform: scaleY(0); } 30%, 88% { transform: scaleY(1); } 100% { transform: scaleY(0); } }
 
   /* Cards rise at their own pace as the grid comes in */
   @supports (animation-timeline: view()) {
     @media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
-      .bento > li { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% cover 40%; }
-      .b-big { --de: 40px; } .b-comp { --de: 110px; } .b-sim { --de: 150px; } .b-swipe { --de: 210px; }
-      .b-find { --de: 70px; } .b-live { --de: 140px; } .b-remind { --de: 200px; } .b-hist { --de: 120px; } .b-play { --de: 60px; }
+      .bento > li { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% cover 35%; }
+      .b-big { --de: 24px; } .b-comp { --de: 64px; } .b-swipe { --de: 96px; } .b-sim { --de: 40px; } .b-live { --de: 80px; }
+      .b-find { --de: 56px; } .b-play { --de: 32px; } .b-remind { --de: 72px; } .b-hist { --de: 100px; }
     }
   }
-  @keyframes rise { from { translate: 0 var(--de, 80px); } }
+  @keyframes rise { from { translate: 0 var(--de, 60px); } }
+
+  @media (max-width: 1023px) {
+    .bento { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "big big" "comp swipe" "sim live" "find find" "play play" "remind hist"; }
+  }
+  /* On a phone the cards pile up as you scroll */
+  @media (max-width: 700px) {
+    .bento { grid-template-columns: minmax(0, 1fr); grid-template-areas: none; grid-auto-rows: auto; gap: 14px; }
+    .bento > li { grid-area: auto; position: sticky; top: calc(68px + var(--i, 0) * 9px); height: 19rem; box-shadow: 0 -12px 24px -20px rgba(0, 0, 0, .35); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .stage *, .bento > li { animation: none !important; transition: none !important; }
+  }
 
   /* The pitch steps back a little faster than the page as you leave the hero */
   @supports (animation-timeline: scroll()) {
@@ -324,19 +353,6 @@
     }
   }
   @keyframes step-back { to { translate: 0 -10svh; opacity: .2; } }
-
-  @media (max-width: 1023px) {
-    .bento { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "big big" "comp comp" "sim swipe" "find find" "live remind" "hist remind" "play play"; }
-  }
-  /* On a phone the cards pile up as you scroll */
-  @media (max-width: 700px) {
-    .bento { grid-template-columns: minmax(0, 1fr); grid-template-areas: none; gap: 16px; }
-    .bento > li { grid-area: auto; position: sticky; top: calc(68px + var(--i) * 10px); height: 27rem; box-shadow: 0 -14px 24px -20px rgba(0, 0, 0, .35); }
-    .v-remind { flex: 1; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .bento *, .bento > li { transition: none !important; animation: none !important; }
-  }
 
   .group .d a { font-weight: 600; }
 
@@ -509,95 +525,83 @@
     <h2 id="features-h" style="max-width:13ch">Every way to a lighter library.</h2>
     <p class="lede" style="margin-top:22px">Each tool lists only what can free space, biggest first, and shows the savings before you tap.</p>
     <ul class="bento" id="bento">
-      <li class="b-big" style="--i:0">
-        <p class="kind"><span class="tile" style="--c:var(--blue)"><svg class="icon" aria-hidden="true"><use href="#i-scale"/></svg></span>Find what weighs</p>
-        <h3>Largest Items</h3>
+      <li class="b-big">
+        <div class="hd"><span class="tile" style="--c:var(--blue)"><svg class="icon" aria-hidden="true"><use href="#i-scale"/></svg></span><h3>Largest Items</h3></div>
         <p>Your 50 heaviest photos and videos, biggest first. Filter by type or date.</p>
-        <div class="vig v-big" aria-hidden="true">
-          <div class="mhead"><div class="mseg"><span class="on">All</span><span>Videos</span><span>Photos</span></div><p>50 items · 38.2 GB</p></div>
-          <ol class="mlist">
-            <li><span class="ph dusk"><em>6:12</em></span><span class="nm"><b>Video</b><small>4K · March 2024</small></span><b class="sz">3.2 GB</b></li>
-            <li><span class="ph night"><em>18:40</em></span><span class="nm"><b>Screen Recording</b><small>July 2025</small></span><b class="sz">2.4 GB</b></li>
-            <li><span class="ph"><em>3:58</em></span><span class="nm"><b>Video</b><small>4K · August 2025</small></span><b class="sz">1.9 GB</b></li>
-            <li><span class="ph snow"><em>0:48</em></span><span class="nm"><b>Slow-Mo</b><small>January 2026</small></span><b class="sz">1.1 GB</b></li>
-            <li><span class="ph sea"><em>7:05</em></span><span class="nm"><b>Video</b><small>1080p · May 2023</small></span><b class="sz">860 MB</b></li>
-            <li><span class="ph dusk" style="--sx:30%"><em>2:21</em></span><span class="nm"><b>Video</b><small>4K · June 2025</small></span><b class="sz">780 MB</b></li>
-            <li><span class="ph snow" style="--sx:40%"></span><span class="nm"><b>Panorama</b><small>February 2024</small></span><b class="sz">96 MB</b></li>
-          </ol>
+        <div class="stage s-big" aria-hidden="true">
+          <div class="ll">
+            <div class="row r1"><span class="del"><svg class="icon"><use href="#i-trash"/></svg>Delete</span><div class="cell"><span class="ph dusk"><em>6:12</em></span><span class="nm"><b>Video</b><small>4K · March 2024</small></span><b class="sz">3.2 GB</b></div></div>
+            <div class="row"><span class="del"><svg class="icon"><use href="#i-trash"/></svg>Delete</span><div class="cell"><span class="ph night"><em>18:40</em></span><span class="nm"><b>Screen Recording</b><small>July 2025</small></span><b class="sz">2.4 GB</b></div></div>
+            <div class="row"><span class="del"><svg class="icon"><use href="#i-trash"/></svg>Delete</span><div class="cell"><span class="ph "><em>3:58</em></span><span class="nm"><b>Video</b><small>4K · August 2025</small></span><b class="sz">1.9 GB</b></div></div>
+            <div class="row"><span class="del"><svg class="icon"><use href="#i-trash"/></svg>Delete</span><div class="cell"><span class="ph snow"><em>0:48</em></span><span class="nm"><b>Slow-Mo</b><small>January 2026</small></span><b class="sz">1.1 GB</b></div></div>
+          </div>
+          <span class="gain">3.2 GB freed</span>
         </div>
       </li>
-      <li class="b-comp" style="--i:1">
-        <p class="kind"><span class="tile" style="--c:var(--teal)"><svg class="icon" aria-hidden="true"><use href="#i-compress"/></svg></span>Make it smaller</p>
-        <h3>Compress</h3>
-        <p>Videos to HEVC in 4K, 1080p or 720p, photos to HEIC. Check Before &amp; After.</p>
-        <div class="vig v-comp" aria-hidden="true">
-          <div class="cmp"><span>Before</span><i class="bar"><i></i></i><b>1.8 GB</b></div>
-          <div class="cmp after"><span>After</span><i class="bar"><i></i></i><b>420 MB</b></div>
+      <li class="b-comp">
+        <div class="hd"><span class="tile" style="--c:var(--teal)"><svg class="icon" aria-hidden="true"><use href="#i-compress"/></svg></span><h3>Compress</h3></div>
+        <p>Videos to HEVC, photos to HEIC. Check Before &amp; After.</p>
+        <div class="stage s-comp" aria-hidden="true">
+          <div class="cmp"><span>Before</span><b>1.8 GB</b><i class="bar"><i></i></i></div>
+          <div class="cmp after"><span>After</span><b><span class="v1">1.8 GB</span><span class="v2">420 MB</span></b><i class="bar"><i></i></i></div>
         </div>
       </li>
-      <li class="b-sim" style="--i:2">
-        <p class="kind"><span class="tile" style="--c:var(--indigo)"><svg class="icon" aria-hidden="true"><use href="#i-similar"/></svg></span>Keep the best</p>
-        <h3>Similar Photos and Bursts</h3>
-        <p>Look-alikes grouped. The best shot stays, the rest is selected.</p>
-        <div class="vig v-sim" aria-hidden="true">
-          <span class="ph dusk"><em class="best">Best</em></span>
-          <span class="ph dusk" style="--sx:64%"><i class="pick"><svg class="icon"><use href="#i-tick"/></svg></i></span>
-          <span class="ph dusk" style="--sx:58%;--sy:40%"><i class="pick"><svg class="icon"><use href="#i-tick"/></svg></i></span>
-          <span class="ph dusk soft" style="--sx:76%"><i class="pick"><svg class="icon"><use href="#i-tick"/></svg></i></span>
-        </div>
-      </li>
-      <li class="b-swipe" style="--i:3">
-        <p class="kind"><span class="tile" style="--c:var(--cyan)"><svg class="icon" aria-hidden="true"><use href="#i-swipe"/></svg></span>Keep the best</p>
-        <h3>Swipe</h3>
-        <p>Heaviest first. Left deletes, right keeps, up favorites.</p>
-        <div class="vig v-swipe" aria-hidden="true">
+      <li class="b-swipe">
+        <div class="hd"><span class="tile" style="--c:var(--cyan)"><svg class="icon" aria-hidden="true"><use href="#i-swipe"/></svg></span><h3>Swipe</h3></div>
+        <p>Heaviest first. Left deletes, right keeps.</p>
+        <div class="stage s-swipe" aria-hidden="true">
           <span class="card c3 ph snow"></span>
           <span class="card c2 ph"><em>18.2 MB</em></span>
           <span class="card c1 ph sea"><em>25.7 MB</em><i class="bin"><svg class="icon"><use href="#i-trash"/></svg></i></span>
         </div>
       </li>
-      <li class="b-find" style="--i:4">
-        <p class="kind"><span class="tile" style="--c:var(--green)"><svg class="icon" aria-hidden="true"><use href="#i-shot"/></svg></span>Find what weighs</p>
-        <h3>Everything else that piles up</h3>
-        <p>Screenshots, screen recordings, what apps saved on their own, receipts, blurry and dark shots. Each in its own list.</p>
-        <div class="vig v-find" aria-hidden="true"><div class="row"><div class="track"><span class="chip"><span class="tile" style="--c:var(--green)"><svg class="icon" aria-hidden="true"><use href="#i-shot"/></svg></span>Screenshots</span><span class="chip"><span class="tile" style="--c:var(--purple)"><svg class="icon" aria-hidden="true"><use href="#i-record"/></svg></span>Screen Recordings</span><span class="chip"><span class="tile" style="--c:var(--brown)"><svg class="icon" aria-hidden="true"><use href="#i-doc"/></svg></span>Receipts</span><span class="chip"><span class="tile" style="--c:var(--tile-gray)"><svg class="icon" aria-hidden="true"><use href="#i-blur"/></svg></span>Blurry</span><span class="chip"><span class="tile" style="--c:var(--mint)"><svg class="icon" aria-hidden="true"><use href="#i-apps"/></svg></span>WhatsApp</span><span class="chip"><span class="tile" style="--c:var(--green)"><svg class="icon" aria-hidden="true"><use href="#i-shot"/></svg></span>Screenshots</span><span class="chip"><span class="tile" style="--c:var(--purple)"><svg class="icon" aria-hidden="true"><use href="#i-record"/></svg></span>Screen Recordings</span><span class="chip"><span class="tile" style="--c:var(--brown)"><svg class="icon" aria-hidden="true"><use href="#i-doc"/></svg></span>Receipts</span><span class="chip"><span class="tile" style="--c:var(--tile-gray)"><svg class="icon" aria-hidden="true"><use href="#i-blur"/></svg></span>Blurry</span><span class="chip"><span class="tile" style="--c:var(--mint)"><svg class="icon" aria-hidden="true"><use href="#i-apps"/></svg></span>WhatsApp</span></div></div><div class="row"><div class="track"><span class="chip"><span class="tile" style="--c:var(--mint)"><svg class="icon" aria-hidden="true"><use href="#i-apps"/></svg></span>Telegram</span><span class="chip"><span class="tile" style="--c:var(--brown)"><svg class="icon" aria-hidden="true"><use href="#i-doc"/></svg></span>Documents</span><span class="chip"><span class="tile" style="--c:var(--tile-gray)"><svg class="icon" aria-hidden="true"><use href="#i-blur"/></svg></span>Dark</span><span class="chip"><span class="tile" style="--c:var(--mint)"><svg class="icon" aria-hidden="true"><use href="#i-apps"/></svg></span>Instagram</span><span class="chip"><span class="tile" style="--c:var(--green)"><svg class="icon" aria-hidden="true"><use href="#i-shot"/></svg></span>Old screenshots</span><span class="chip"><span class="tile" style="--c:var(--mint)"><svg class="icon" aria-hidden="true"><use href="#i-apps"/></svg></span>Telegram</span><span class="chip"><span class="tile" style="--c:var(--brown)"><svg class="icon" aria-hidden="true"><use href="#i-doc"/></svg></span>Documents</span><span class="chip"><span class="tile" style="--c:var(--tile-gray)"><svg class="icon" aria-hidden="true"><use href="#i-blur"/></svg></span>Dark</span><span class="chip"><span class="tile" style="--c:var(--mint)"><svg class="icon" aria-hidden="true"><use href="#i-apps"/></svg></span>Instagram</span><span class="chip"><span class="tile" style="--c:var(--green)"><svg class="icon" aria-hidden="true"><use href="#i-shot"/></svg></span>Old screenshots</span></div></div><div class="row"><div class="track"><span class="chip"><span class="tile" style="--c:var(--purple)"><svg class="icon" aria-hidden="true"><use href="#i-record"/></svg></span>Long recordings</span><span class="chip"><span class="tile" style="--c:var(--mint)"><svg class="icon" aria-hidden="true"><use href="#i-apps"/></svg></span>Saved by apps</span><span class="chip"><span class="tile" style="--c:var(--tile-gray)"><svg class="icon" aria-hidden="true"><use href="#i-blur"/></svg></span>Pocket shots</span><span class="chip"><span class="tile" style="--c:var(--brown)"><svg class="icon" aria-hidden="true"><use href="#i-doc"/></svg></span>Photos of paper</span><span class="chip"><span class="tile" style="--c:var(--purple)"><svg class="icon" aria-hidden="true"><use href="#i-slow"/></svg></span>Slow-Mo</span><span class="chip"><span class="tile" style="--c:var(--purple)"><svg class="icon" aria-hidden="true"><use href="#i-record"/></svg></span>Long recordings</span><span class="chip"><span class="tile" style="--c:var(--mint)"><svg class="icon" aria-hidden="true"><use href="#i-apps"/></svg></span>Saved by apps</span><span class="chip"><span class="tile" style="--c:var(--tile-gray)"><svg class="icon" aria-hidden="true"><use href="#i-blur"/></svg></span>Pocket shots</span><span class="chip"><span class="tile" style="--c:var(--brown)"><svg class="icon" aria-hidden="true"><use href="#i-doc"/></svg></span>Photos of paper</span><span class="chip"><span class="tile" style="--c:var(--purple)"><svg class="icon" aria-hidden="true"><use href="#i-slow"/></svg></span>Slow-Mo</span></div></div></div>
-      </li>
-      <li class="b-live" style="--i:5">
-        <p class="kind"><span class="tile" style="--c:var(--yellow)"><svg class="icon" aria-hidden="true"><use href="#i-live"/></svg></span>Make it smaller</p>
-        <h3>Live Photos and Slow-Mo</h3>
-        <p>Keep the photo, drop the video half. Bring Slow-Mo back to normal speed.</p>
-        <div class="vig v-live" aria-hidden="true">
-          <span class="ph"><em class="badge"><svg class="icon"><use href="#i-live"/></svg><span class="a">LIVE</span><span class="b">STILL</span></em><b class="size"><span class="a">5.1 MB</span><span class="b">2.0 MB</span></b></span>
+      <li class="b-sim">
+        <div class="hd"><span class="tile" style="--c:var(--indigo)"><svg class="icon" aria-hidden="true"><use href="#i-similar"/></svg></span><h3>Similar Photos</h3></div>
+        <p>Look-alikes and bursts grouped. The best shot stays.</p>
+        <div class="stage s-sim" aria-hidden="true">
+          <span class="ph dusk keep"><em class="best">Best</em></span>
+          <span class="ph dusk go" style="--sx:64%"><i class="pick p1"><b><svg class="icon"><use href="#i-tick"/></svg></b></i></span>
+          <span class="ph dusk go" style="--sx:58%;--sy:40%"><i class="pick p2"><b><svg class="icon"><use href="#i-tick"/></svg></b></i></span>
+          <span class="ph dusk go soft" style="--sx:76%"><i class="pick p3"><b><svg class="icon"><use href="#i-tick"/></svg></b></i></span>
         </div>
       </li>
-      <li class="b-remind" style="--i:6">
-        <p class="kind"><span class="tile" style="--c:var(--indigo)"><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg></span>Stay on top</p>
-        <h3>Reminders</h3>
-        <p>Every day, week, two weeks or month after your last visit. And a heads-up when 50 to 500 new photos pile up.</p>
-        <div class="vig v-remind" aria-hidden="true">
-          <div class="lock ph night">
-            <p class="clock">9:41</p>
-            <p class="date">Sunday, December 20</p>
-            <div class="note n1"><img src="icon.png" width="30" height="30" alt=""><div><p><b>Time for a quick cleanup</b><small>now</small></p><p>2.1 GB can be freed from similar photos.</p></div></div>
-            <div class="note n2"><img src="icon.png" width="30" height="30" alt=""><div><p><b>142 new photos and videos</b><small>2h ago</small></p><p>Sort them while you still remember which ones matter.</p></div></div>
-          </div>
+      <li class="b-live">
+        <div class="hd"><span class="tile" style="--c:var(--yellow)"><svg class="icon" aria-hidden="true"><use href="#i-live"/></svg></span><h3>Live Photos</h3></div>
+        <p>Keep the photo, drop the video half. Slow‑Mo too.</p>
+        <div class="stage s-live" aria-hidden="true">
+          <span class="ph"></span>
+          <em class="badge"><svg class="icon"><use href="#i-live"/></svg><span class="a">LIVE</span><span class="b">STILL</span></em>
+          <em class="size"><span class="a">5.1 MB</span><span class="b">2.0 MB</span></em>
         </div>
       </li>
-      <li class="b-hist" style="--i:7">
-        <p class="kind"><span class="tile" style="--c:var(--tile-gray)"><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg></span>Stay on top</p>
-        <h3>History and export</h3>
-        <p>Everything you freed, with the total. Copy originals to a drive first, if you like.</p>
-        <div class="vig v-hist" aria-hidden="true">
-          <p class="tot"><small>Total Freed</small><b><span id="hist-n">64.3</span> GB</b></p>
-        </div>
+      <li class="b-find">
+        <div class="hd"><span class="tile" style="--c:var(--green)"><svg class="icon" aria-hidden="true"><use href="#i-shot"/></svg></span><h3>Everything else that piles up</h3></div>
+        <p>Screenshots, recordings, receipts, blurry shots and what apps saved, each in its own list.</p>
+        <div class="stage s-find" aria-hidden="true"><div class="mq"><div class="track"><span class="chip"><span class="tile" style="--c:var(--green)"><svg class="icon" aria-hidden="true"><use href="#i-shot"/></svg></span>Screenshots</span><span class="chip"><span class="tile" style="--c:var(--purple)"><svg class="icon" aria-hidden="true"><use href="#i-record"/></svg></span>Screen Recordings</span><span class="chip"><span class="tile" style="--c:var(--brown)"><svg class="icon" aria-hidden="true"><use href="#i-doc"/></svg></span>Receipts</span><span class="chip"><span class="tile" style="--c:var(--tile-gray)"><svg class="icon" aria-hidden="true"><use href="#i-blur"/></svg></span>Blurry</span><span class="chip"><span class="tile" style="--c:var(--mint)"><svg class="icon" aria-hidden="true"><use href="#i-apps"/></svg></span>WhatsApp</span><span class="chip"><span class="tile" style="--c:var(--green)"><svg class="icon" aria-hidden="true"><use href="#i-shot"/></svg></span>Screenshots</span><span class="chip"><span class="tile" style="--c:var(--purple)"><svg class="icon" aria-hidden="true"><use href="#i-record"/></svg></span>Screen Recordings</span><span class="chip"><span class="tile" style="--c:var(--brown)"><svg class="icon" aria-hidden="true"><use href="#i-doc"/></svg></span>Receipts</span><span class="chip"><span class="tile" style="--c:var(--tile-gray)"><svg class="icon" aria-hidden="true"><use href="#i-blur"/></svg></span>Blurry</span><span class="chip"><span class="tile" style="--c:var(--mint)"><svg class="icon" aria-hidden="true"><use href="#i-apps"/></svg></span>WhatsApp</span></div></div><div class="mq"><div class="track"><span class="chip"><span class="tile" style="--c:var(--mint)"><svg class="icon" aria-hidden="true"><use href="#i-apps"/></svg></span>Telegram</span><span class="chip"><span class="tile" style="--c:var(--brown)"><svg class="icon" aria-hidden="true"><use href="#i-doc"/></svg></span>Documents</span><span class="chip"><span class="tile" style="--c:var(--tile-gray)"><svg class="icon" aria-hidden="true"><use href="#i-blur"/></svg></span>Dark</span><span class="chip"><span class="tile" style="--c:var(--mint)"><svg class="icon" aria-hidden="true"><use href="#i-apps"/></svg></span>Instagram</span><span class="chip"><span class="tile" style="--c:var(--green)"><svg class="icon" aria-hidden="true"><use href="#i-shot"/></svg></span>Old screenshots</span><span class="chip"><span class="tile" style="--c:var(--mint)"><svg class="icon" aria-hidden="true"><use href="#i-apps"/></svg></span>Telegram</span><span class="chip"><span class="tile" style="--c:var(--brown)"><svg class="icon" aria-hidden="true"><use href="#i-doc"/></svg></span>Documents</span><span class="chip"><span class="tile" style="--c:var(--tile-gray)"><svg class="icon" aria-hidden="true"><use href="#i-blur"/></svg></span>Dark</span><span class="chip"><span class="tile" style="--c:var(--mint)"><svg class="icon" aria-hidden="true"><use href="#i-apps"/></svg></span>Instagram</span><span class="chip"><span class="tile" style="--c:var(--green)"><svg class="icon" aria-hidden="true"><use href="#i-shot"/></svg></span>Old screenshots</span></div></div><div class="mq"><div class="track"><span class="chip"><span class="tile" style="--c:var(--purple)"><svg class="icon" aria-hidden="true"><use href="#i-record"/></svg></span>Long recordings</span><span class="chip"><span class="tile" style="--c:var(--mint)"><svg class="icon" aria-hidden="true"><use href="#i-apps"/></svg></span>Saved by apps</span><span class="chip"><span class="tile" style="--c:var(--tile-gray)"><svg class="icon" aria-hidden="true"><use href="#i-blur"/></svg></span>Pocket shots</span><span class="chip"><span class="tile" style="--c:var(--brown)"><svg class="icon" aria-hidden="true"><use href="#i-doc"/></svg></span>Photos of paper</span><span class="chip"><span class="tile" style="--c:var(--purple)"><svg class="icon" aria-hidden="true"><use href="#i-slow"/></svg></span>Slow-Mo</span><span class="chip"><span class="tile" style="--c:var(--purple)"><svg class="icon" aria-hidden="true"><use href="#i-record"/></svg></span>Long recordings</span><span class="chip"><span class="tile" style="--c:var(--mint)"><svg class="icon" aria-hidden="true"><use href="#i-apps"/></svg></span>Saved by apps</span><span class="chip"><span class="tile" style="--c:var(--tile-gray)"><svg class="icon" aria-hidden="true"><use href="#i-blur"/></svg></span>Pocket shots</span><span class="chip"><span class="tile" style="--c:var(--brown)"><svg class="icon" aria-hidden="true"><use href="#i-doc"/></svg></span>Photos of paper</span><span class="chip"><span class="tile" style="--c:var(--purple)"><svg class="icon" aria-hidden="true"><use href="#i-slow"/></svg></span>Slow-Mo</span></div></div></div>
       </li>
-      <li class="b-play" style="--i:8">
-        <p class="kind"><span class="tile" style="--c:var(--orange)"><svg class="icon" aria-hidden="true"><use href="#i-flame"/></svg></span>Play <span class="new">Soon</span></p>
-        <h3>A few minutes a day</h3>
+      <li class="b-play">
+        <div class="hd"><span class="tile" style="--c:var(--orange)"><svg class="icon" aria-hidden="true"><use href="#i-flame"/></svg></span><h3>Play, a few minutes a day</h3><span class="new">Soon</span></div>
         <p>Short games that sort as you play. Ten photos a day keeps your streak going.</p>
-        <div class="vig v-play" aria-hidden="true">
-          <div class="daily"><ol class="dots"><li style="--n:0"></li><li style="--n:1"></li><li style="--n:2"></li><li style="--n:3"></li><li style="--n:4"></li><li style="--n:5"></li><li style="--n:6"></li><li style="--n:7"></li><li style="--n:8"></li><li style="--n:9"></li></ol><p class="streak"><svg class="icon"><use href="#i-flame"/></svg>12-day streak</p></div>
+        <div class="stage s-play" aria-hidden="true">
+          <div class="daily"><span class="dots"><i style="--n:0"></i><i style="--n:1"></i><i style="--n:2"></i><i style="--n:3"></i><i style="--n:4"></i><i style="--n:5"></i><i style="--n:6"></i><i style="--n:7"></i><i style="--n:8"></i><i style="--n:9"></i></span><span class="streak"><svg class="icon"><use href="#i-flame"/></svg><span class="a">12</span><span class="b">13</span>-day streak</span></div>
           <div class="games"><span class="chip"><span class="tile" style="--c:var(--orange)"><svg class="icon" aria-hidden="true"><use href="#i-flame"/></svg></span>Daily 10</span><span class="chip"><span class="tile" style="--c:var(--blue)"><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg></span>On This Day</span><span class="chip"><span class="tile" style="--c:var(--teal)"><svg class="icon" aria-hidden="true"><use href="#i-timer"/></svg></span>60-Second Sprint</span><span class="chip"><span class="tile" style="--c:var(--indigo)"><svg class="icon" aria-hidden="true"><use href="#i-versus"/></svg></span>This or That</span></div>
+        </div>
+      </li>
+      <li class="b-remind">
+        <div class="hd"><span class="tile" style="--c:var(--indigo)"><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg></span><h3>Reminders</h3></div>
+        <p>When it’s time, or when new photos pile up.</p>
+        <div class="stage s-remind ph night" aria-hidden="true">
+          <p class="clock">9:41</p>
+          <div class="note n1"><img src="icon.png" width="26" height="26" alt=""><div><p><b>Time for a quick cleanup</b><small>now</small></p><p>2.1 GB can be freed from similar photos.</p></div></div>
+          <div class="note n2"><img src="icon.png" width="26" height="26" alt=""><div><p><b>142 new photos and videos</b><small>2h ago</small></p><p>Sort them while you still remember which ones matter.</p></div></div>
+        </div>
+      </li>
+      <li class="b-hist">
+        <div class="hd"><span class="tile" style="--c:var(--tile-gray)"><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg></span><h3>History</h3></div>
+        <p>Everything you freed. Export originals first, if you like.</p>
+        <div class="stage s-hist" aria-hidden="true">
+          <p class="tot"><small>Total Freed</small><b><span id="hist-n">64.3</span> GB</b></p>
+          <span class="bars"><i style="--n:0;--h:34%"></i><i style="--n:1;--h:58%"></i><i style="--n:2;--h:22%"></i><i style="--n:3;--h:80%"></i><i style="--n:4;--h:46%"></i><i style="--n:5;--h:100%"></i><i style="--n:6;--h:64%"></i></span>
         </div>
       </li>
     </ul>
@@ -658,7 +662,7 @@
       </div>
       <nav aria-label="Product"><h2>Product</h2><a href="#features">Features</a><a href="#safety">Safety</a><a href="install/">Install the preview</a></nav>
       <nav aria-label="Open source"><h2>Open source</h2><a href="https://github.com/vassilidev/EvictLib">GitHub</a><a href="https://github.com/vassilidev/EvictLib/fork">Fork it</a><a href="https://github.com/vassilidev/EvictLib/issues">Issues</a><a href="https://github.com/vassilidev/EvictLib/blob/main/LICENSE">MIT License</a></nav>
-      <nav aria-label="Help and legal"><h2>Help and legal</h2><a href="support/">Support</a><a href="privacy/">Privacy</a><a href="legal/">Legal notice</a></nav>
+      <nav aria-label="Help and legal"><h2>Help and legal</h2><a href="support/">Support</a><a href="mailto:vassili@the-forge.agency">Contact</a><a href="privacy/">Privacy</a><a href="legal/">Legal notice</a></nav>
     </div>
     <div class="fsmall">
       <span>Made by <a class="me" href="https://github.com/vassilidev">Vassili JOFFROY</a> · © 2026 TFA The Forge Agency</span>
@@ -768,30 +772,29 @@
   const wide = matchMedia('(min-width: 1024px)');
   const N = 400;
 
-  // Bento: each card plays its little scene once, when it comes into view.
+  // Bento: a card plays its scene while it is on screen, and rests when it is not.
   const cards = [...document.querySelectorAll('.bento > li')];
+  cards.forEach((c, i) => c.style.setProperty('--i', i));
   const histN = document.getElementById('hist-n');
   const countUp = () => {
-    if (still.matches) return;
     const t0 = performance.now();
     const step = now => {
-      const f = Math.min(1, (now - t0) / 1400);
+      const f = Math.min(1, (now - t0) / 1700);
       histN.textContent = (64.3 * (1 - Math.pow(1 - f, 3))).toFixed(1);
       if (f < 1) requestAnimationFrame(step);
     };
-    histN.textContent = '0.0';
     requestAnimationFrame(step);
   };
+  const firstBar = document.querySelector('.bars i');
+  firstBar.addEventListener('animationiteration', countUp);
   const seen = new IntersectionObserver(entries => {
     for (const e of entries) {
-      if (!e.isIntersecting) continue;
-      e.target.classList.add('on');
-      seen.unobserve(e.target);
-      if (e.target.classList.contains('b-hist')) countUp();
+      const was = e.target.classList.contains('live');
+      e.target.classList.toggle('live', e.isIntersecting);
+      if (e.isIntersecting && !was && e.target.classList.contains('b-hist') && !still.matches) countUp();
     }
-  }, { rootMargin: '0px 0px -22% 0px' });
-  if (still.matches) cards.forEach(c => c.classList.add('on'));
-  else cards.forEach(c => seen.observe(c));
+  }, { threshold: .3 });
+  cards.forEach(c => seen.observe(c));
 
   // A slight tilt under the pointer.
   if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
@@ -800,8 +803,8 @@
         if (still.matches) return;
         const r = card.getBoundingClientRect();
         card.classList.add('tilt');
-        card.style.setProperty('--rx', ((e.clientY - r.top) / r.height - .5) * -3 + 'deg');
-        card.style.setProperty('--ry', ((e.clientX - r.left) / r.width - .5) * 4 + 'deg');
+        card.style.setProperty('--rx', ((e.clientY - r.top) / r.height - .5) * -2.5 + 'deg');
+        card.style.setProperty('--ry', ((e.clientX - r.left) / r.width - .5) * 3 + 'deg');
       });
       card.addEventListener('pointerleave', () => {
         card.classList.remove('tilt');
@@ -810,6 +813,7 @@
       });
     }
   }
+
   let len = 0, ys = [], tick = 0;
   const q = sel => document.querySelector(sel);
   const box = el => { const r = el.getBoundingClientRect(); return { l: r.left + scrollX, r: r.right + scrollX, t: r.top + scrollY, b: r.bottom + scrollY, w: r.width, h: r.height }; };
