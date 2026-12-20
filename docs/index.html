@@ -64,17 +64,6 @@
   .pitch .say b { color: var(--label); font-weight: 600; }
   .pitch .say a { font-weight: 600; }
 
-  /* Color around the card: the kinds of the bar, blurred into a glow */
-  .meter-wrap { position: relative; isolation: isolate; }
-  .meter-wrap::before {
-    content: ""; position: absolute; inset: -16% -14%; z-index: -1; pointer-events: none; filter: blur(56px); opacity: .34;
-    background:
-      radial-gradient(36% 40% at 16% 20%, var(--pink), transparent 70%),
-      radial-gradient(38% 40% at 88% 16%, var(--blue), transparent 70%),
-      radial-gradient(40% 38% at 84% 88%, var(--yellow), transparent 70%),
-      radial-gradient(38% 38% at 12% 86%, var(--mint), transparent 70%);
-  }
-  @media (prefers-color-scheme: dark) { .meter-wrap::before { opacity: .42; } }
 
   /* The meter: a storage card like the app's own, draining as each tool runs */
   .meter {
