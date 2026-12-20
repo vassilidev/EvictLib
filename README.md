@@ -4,7 +4,7 @@ Free up iCloud Photos space on your iPhone. Biggest items first, no subscription
 
 Made by **Vassili JOFFROY** ([@vassilidev](https://github.com/vassilidev)).
 
-**Website:** https://vassilidev.github.io/EvictLib/
+**Website:** https://evictlib.com/
 
 <p>
   <img src="docs/home-light.jpg" width="240" alt="Home screen: library size and recommendations">

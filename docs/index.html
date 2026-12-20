@@ -7,13 +7,13 @@
 <meta name="description" content="See what takes the most space in your photo library and get it back in a few taps: largest items, similar photos, compression, swipe sorting. No account, nothing leaves your iPhone. Coming soon to the App Store.">
 <meta name="author" content="Vassili JOFFROY">
 <meta name="robots" content="index, follow, max-image-preview:large">
-<link rel="canonical" href="https://vassilidev.github.io/EvictLib/">
+<link rel="canonical" href="https://evictlib.com/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="EvictLib">
-<meta property="og:url" content="https://vassilidev.github.io/EvictLib/">
+<meta property="og:url" content="https://evictlib.com/">
 <meta property="og:title" content="EvictLib · Free up photo storage on your iPhone">
 <meta property="og:description" content="148 GB of photos down to 108 in one session. Biggest items first, nothing leaves your iPhone. Coming soon to the App Store.">
-<meta property="og:image" content="https://vassilidev.github.io/EvictLib/og.png">
+<meta property="og:image" content="https://evictlib.com/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="EvictLib: 148 to 108 GB of photos, 40 GB freed">
@@ -21,7 +21,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="EvictLib · Free up photo storage on your iPhone">
 <meta name="twitter:description" content="148 GB of photos down to 108 in one session. Biggest items first, nothing leaves your iPhone. Coming soon to the App Store.">
-<meta name="twitter:image" content="https://vassilidev.github.io/EvictLib/og.png">
+<meta name="twitter:image" content="https://evictlib.com/og.png">
 <meta name="apple-mobile-web-app-title" content="EvictLib">
 <script type="application/ld+json">
 {
@@ -29,8 +29,8 @@
   "@type": "SoftwareApplication",
   "name": "EvictLib",
   "description": "See what takes the most space in your photo library and get it back in a few taps: largest items, similar photos, compression, swipe sorting. No account, nothing leaves your iPhone.",
-  "url": "https://vassilidev.github.io/EvictLib/",
-  "image": "https://vassilidev.github.io/EvictLib/og.png",
+  "url": "https://evictlib.com/",
+  "image": "https://evictlib.com/og.png",
   "applicationCategory": "MultimediaApplication",
   "operatingSystem": "iOS 17.0 or later",
   "softwareVersion": "1.0",
@@ -176,11 +176,9 @@
   .bento > li.tilt { transition-duration: .15s; }
   .bento .hd { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .bento h3 { min-width: 0; font-size: 19px; font-weight: 600; line-height: 1.2; letter-spacing: -.012em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .bento .hd .new { margin-left: auto; }
   .bento li > p { margin-top: 6px; font-size: 14px; line-height: 1.4; color: var(--label-2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
   .tile { flex: none; width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; color: #fff; background: var(--c) linear-gradient(rgba(255, 255, 255, .16), rgba(255, 255, 255, 0)); }
   .tile .icon { font-size: 16px; stroke-width: 2.1; }
-  .new { flex: none; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--link) 14%, transparent); color: var(--link); font-size: 12px; font-weight: 600; }
   .stage { position: relative; flex: 1; min-height: 0; margin-top: 14px; border-radius: 16px; background: var(--bg); overflow: hidden; }
   .bento .stage * { animation-timing-function: cubic-bezier(.4, 0, .2, 1); animation-iteration-count: infinite; animation-fill-mode: both; }
   .bento .stage .mq .track { animation-timing-function: linear; }
@@ -580,8 +578,8 @@
         <div class="stage s-find" aria-hidden="true"><div class="mq"><div class="track"><span class="chip"><span class="tile" style="--c:var(--green)"><svg class="icon" aria-hidden="true"><use href="#i-shot"/></svg></span>Screenshots</span><span class="chip"><span class="tile" style="--c:var(--purple)"><svg class="icon" aria-hidden="true"><use href="#i-record"/></svg></span>Screen Recordings</span><span class="chip"><span class="tile" style="--c:var(--brown)"><svg class="icon" aria-hidden="true"><use href="#i-doc"/></svg></span>Receipts</span><span class="chip"><span class="tile" style="--c:var(--tile-gray)"><svg class="icon" aria-hidden="true"><use href="#i-blur"/></svg></span>Blurry</span><span class="chip"><span class="tile" style="--c:var(--mint)"><svg class="icon" aria-hidden="true"><use href="#i-apps"/></svg></span>WhatsApp</span><span class="chip"><span class="tile" style="--c:var(--green)"><svg class="icon" aria-hidden="true"><use href="#i-shot"/></svg></span>Screenshots</span><span class="chip"><span class="tile" style="--c:var(--purple)"><svg class="icon" aria-hidden="true"><use href="#i-record"/></svg></span>Screen Recordings</span><span class="chip"><span class="tile" style="--c:var(--brown)"><svg class="icon" aria-hidden="true"><use href="#i-doc"/></svg></span>Receipts</span><span class="chip"><span class="tile" style="--c:var(--tile-gray)"><svg class="icon" aria-hidden="true"><use href="#i-blur"/></svg></span>Blurry</span><span class="chip"><span class="tile" style="--c:var(--mint)"><svg class="icon" aria-hidden="true"><use href="#i-apps"/></svg></span>WhatsApp</span></div></div><div class="mq"><div class="track"><span class="chip"><span class="tile" style="--c:var(--mint)"><svg class="icon" aria-hidden="true"><use href="#i-apps"/></svg></span>Telegram</span><span class="chip"><span class="tile" style="--c:var(--brown)"><svg class="icon" aria-hidden="true"><use href="#i-doc"/></svg></span>Documents</span><span class="chip"><span class="tile" style="--c:var(--tile-gray)"><svg class="icon" aria-hidden="true"><use href="#i-blur"/></svg></span>Dark</span><span class="chip"><span class="tile" style="--c:var(--mint)"><svg class="icon" aria-hidden="true"><use href="#i-apps"/></svg></span>Instagram</span><span class="chip"><span class="tile" style="--c:var(--green)"><svg class="icon" aria-hidden="true"><use href="#i-shot"/></svg></span>Old screenshots</span><span class="chip"><span class="tile" style="--c:var(--mint)"><svg class="icon" aria-hidden="true"><use href="#i-apps"/></svg></span>Telegram</span><span class="chip"><span class="tile" style="--c:var(--brown)"><svg class="icon" aria-hidden="true"><use href="#i-doc"/></svg></span>Documents</span><span class="chip"><span class="tile" style="--c:var(--tile-gray)"><svg class="icon" aria-hidden="true"><use href="#i-blur"/></svg></span>Dark</span><span class="chip"><span class="tile" style="--c:var(--mint)"><svg class="icon" aria-hidden="true"><use href="#i-apps"/></svg></span>Instagram</span><span class="chip"><span class="tile" style="--c:var(--green)"><svg class="icon" aria-hidden="true"><use href="#i-shot"/></svg></span>Old screenshots</span></div></div><div class="mq"><div class="track"><span class="chip"><span class="tile" style="--c:var(--purple)"><svg class="icon" aria-hidden="true"><use href="#i-record"/></svg></span>Long recordings</span><span class="chip"><span class="tile" style="--c:var(--mint)"><svg class="icon" aria-hidden="true"><use href="#i-apps"/></svg></span>Saved by apps</span><span class="chip"><span class="tile" style="--c:var(--tile-gray)"><svg class="icon" aria-hidden="true"><use href="#i-blur"/></svg></span>Pocket shots</span><span class="chip"><span class="tile" style="--c:var(--brown)"><svg class="icon" aria-hidden="true"><use href="#i-doc"/></svg></span>Photos of paper</span><span class="chip"><span class="tile" style="--c:var(--purple)"><svg class="icon" aria-hidden="true"><use href="#i-slow"/></svg></span>Slow-Mo</span><span class="chip"><span class="tile" style="--c:var(--purple)"><svg class="icon" aria-hidden="true"><use href="#i-record"/></svg></span>Long recordings</span><span class="chip"><span class="tile" style="--c:var(--mint)"><svg class="icon" aria-hidden="true"><use href="#i-apps"/></svg></span>Saved by apps</span><span class="chip"><span class="tile" style="--c:var(--tile-gray)"><svg class="icon" aria-hidden="true"><use href="#i-blur"/></svg></span>Pocket shots</span><span class="chip"><span class="tile" style="--c:var(--brown)"><svg class="icon" aria-hidden="true"><use href="#i-doc"/></svg></span>Photos of paper</span><span class="chip"><span class="tile" style="--c:var(--purple)"><svg class="icon" aria-hidden="true"><use href="#i-slow"/></svg></span>Slow-Mo</span></div></div></div>
       </li>
       <li class="b-play">
-        <div class="hd"><span class="tile" style="--c:var(--orange)"><svg class="icon" aria-hidden="true"><use href="#i-flame"/></svg></span><h3>Play, a few minutes a day</h3><span class="new">Soon</span></div>
-        <p>Short games that sort as you play. Ten photos a day keeps your streak going.</p>
+        <div class="hd"><span class="tile" style="--c:var(--orange)"><svg class="icon" aria-hidden="true"><use href="#i-flame"/></svg></span><h3>Play, a few minutes a day</h3></div>
+        <p>Four short games that sort as you play. Daily 10 keeps your streak going.</p>
         <div class="stage s-play" aria-hidden="true">
           <div class="daily"><span class="dots"><i style="--n:0"></i><i style="--n:1"></i><i style="--n:2"></i><i style="--n:3"></i><i style="--n:4"></i><i style="--n:5"></i><i style="--n:6"></i><i style="--n:7"></i><i style="--n:8"></i><i style="--n:9"></i></span><span class="streak"><svg class="icon"><use href="#i-flame"/></svg><span class="a">12</span><span class="b">13</span>-day streak</span></div>
           <div class="games"><span class="chip"><span class="tile" style="--c:var(--orange)"><svg class="icon" aria-hidden="true"><use href="#i-flame"/></svg></span>Daily 10</span><span class="chip"><span class="tile" style="--c:var(--blue)"><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg></span>On This Day</span><span class="chip"><span class="tile" style="--c:var(--teal)"><svg class="icon" aria-hidden="true"><use href="#i-timer"/></svg></span>60-Second Sprint</span><span class="chip"><span class="tile" style="--c:var(--indigo)"><svg class="icon" aria-hidden="true"><use href="#i-versus"/></svg></span>This or That</span></div>
