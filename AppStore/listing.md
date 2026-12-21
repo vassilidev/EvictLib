@@ -89,4 +89,5 @@ Internal group « Vassili », automatic distribution of every uploaded build.
 
 | Version | Build | Sent | Status |
 | --- | --- | --- | --- |
-| 1.0 | 1 | 2026-12-20 | Waiting for Review |
+| 1.0 | 1 | 2026-12-20 | 2.1 Information Needed (screen recording + questions) |
+| 1.0 | 2 | 2026-12-21 | Waiting for Review: onboarding added, answers in `review-reply.md`, recording attached |

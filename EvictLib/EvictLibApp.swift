@@ -6,6 +6,7 @@ import UserNotifications
 struct EvictLibApp: App {
     @State private var status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
     @State private var library = Library.shared
+    @AppStorage("onboarded") private var onboarded = false
     @Environment(\.scenePhase) private var phase
 
     init() {
@@ -16,18 +17,25 @@ struct EvictLibApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
-                switch status {
-                case .authorized, .limited:
-                    RootView().environment(library)
-                case .notDetermined:
-                    ProgressView().task { status = await PHPhotoLibrary.requestAuthorization(for: .readWrite) }
-                default:    // .denied, .restricted
-                    ContentUnavailableView {
-                        Label("Photo Access Needed", systemImage: "photo.badge.exclamationmark")
-                    } description: {
-                        Text("EvictLib needs your photos to find what takes up space. Everything stays on this iPhone.\nSettings › EvictLib › Photos.")
-                    } actions: {
-                        Button("Open Settings") { UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) }
+                if !onboarded {
+                    OnboardingView {
+                        if status == .notDetermined { status = await PHPhotoLibrary.requestAuthorization(for: .readWrite) }
+                        withAnimation { onboarded = true }
+                    }
+                } else {
+                    switch status {
+                    case .authorized, .limited:
+                        RootView().environment(library)
+                    case .notDetermined:
+                        ProgressView().task { status = await PHPhotoLibrary.requestAuthorization(for: .readWrite) }
+                    default:    // .denied, .restricted
+                        ContentUnavailableView {
+                            Label("Photo Access Needed", systemImage: "photo.badge.exclamationmark")
+                        } description: {
+                            Text("EvictLib needs your photos to find what takes up space. Everything stays on this iPhone.\nSettings › EvictLib › Photos.")
+                        } actions: {
+                            Button("Open Settings") { UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) }
+                        }
                     }
                 }
             }
