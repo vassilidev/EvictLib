@@ -54,23 +54,67 @@ import Testing
         Item(id: "c", kind: .photo, size: 1, date: t.addingTimeInterval(100)),      // same scene, far away in time
         Item(id: "d", kind: .photo, size: 1, date: t.addingTimeInterval(2)),        // different scene, same dHash as a
     ]
+    func scene(_ hash: UInt64, _ vector: Data, sharpness: Float) -> Print {
+        let flat = [Float](repeating: 1 / 16, count: 256).withUnsafeBytes { Data($0) }       // unit norm
+        let colors = [Float](repeating: 1 / 64, count: 64).withUnsafeBytes { Data($0) }
+        return Print(modified: nil, hashes: [hash], vector: vector, sharpness: sharpness, faces: nil, layout: flat, palette: colors)
+    }
     let cache = [
-        "a": Print(modified: nil, hashes: [1], vector: unit(0), sharpness: 1, faces: nil),
-        "b": Print(modified: nil, hashes: [2], vector: unit(0), sharpness: 2, faces: nil),
-        "c": Print(modified: nil, hashes: [3], vector: unit(0), sharpness: 1, faces: nil),
-        "d": Print(modified: nil, hashes: [1], vector: unit(1), sharpness: 1, faces: nil),
+        "a": scene(1, unit(0), sharpness: 1),
+        "b": scene(2, unit(0), sharpness: 2),
+        "c": scene(3, unit(0), sharpness: 1),
+        "d": scene(1, unit(1), sharpness: 1),
     ]
     let assets = Dictionary(uniqueKeysWithValues: items.map { ($0.id, PHAsset()) })
 
     var s = SimilaritySettings()
     s.exact = 0.99                                  // d only matches a through the dHash
     let (windowed, _) = await Similarity.analyze(items, assets, s, cache: cache) { _ in }
-    #expect(windowed?.map { Set($0.members) } == [["a", "b", "d"]])
-    #expect(windowed?.first?.keep == ["b"])         // the sharpest
+    #expect(windowed?.duplicates.map { Set($0.members) } == [["a", "b", "d"]])
+    #expect(windowed?.duplicates.first?.keep == ["b"])      // the sharpest
+    #expect(windowed?.series.isEmpty == true)                // the same group is not shown twice
 
     s.exact = 1.01                                  // dHash disabled
     s.window = 0                                    // global scan: c joins a and b
     let (global, _) = await Similarity.analyze(items, assets, s, cache: cache) { _ in }
-    #expect(global?.map { Set($0.members) } == [["a", "b", "c"]])
+    #expect(global?.duplicates.map { Set($0.members) } == [["a", "b", "c"]])
+}
+
+@Test func copiesGoToDuplicatesLookAlikesToSeries() async {
+    /// Unit vector at `cosine` from axis 0, so two of them compare exactly as wanted.
+    func vision(_ cosine: Float) -> Data {
+        var v = [Float](repeating: 0, count: 768)
+        v[0] = cosine
+        v[1] = (1 - cosine * cosine).squareRoot()
+        return v.withUnsafeBytes { Data($0) }
+    }
+    let flat = [Float](repeating: 1 / 16, count: 256).withUnsafeBytes { Data($0) }
+    let colors = [Float](repeating: 1 / 64, count: 64).withUnsafeBytes { Data($0) }
+    func print(_ hash: UInt64, _ v: Data) -> Print {
+        Print(modified: nil, hashes: [hash], vector: v, sharpness: 1, faces: nil, layout: flat, palette: colors)
+    }
+    let t = Date(timeIntervalSince1970: 0)
+    let items = ["a", "a2", "b", "c", "d"].enumerated().map { n, id in
+        Item(id: id, kind: .photo, size: 1, date: t.addingTimeInterval(Double(n)))
+    }
+    let cache = [
+        "a": print(1, vision(1)),
+        "a2": print(2, vision(0.995)),      // a copy of a
+        "b": print(3, vision(0.93)),        // same moment, the subject moved
+        "c": print(4, vision(0.2)),         // something else
+        "d": print(5, vision(0.2)),         // a copy of c, alone with it
+    ]
+    let assets = Dictionary(uniqueKeysWithValues: items.map { ($0.id, PHAsset()) })
+    var s = SimilaritySettings()
+    s.window = 1.5
+    let (groups, _) = await Similarity.analyze(items, assets, s, cache: cache) { _ in }
+    #expect(Set(groups?.duplicates.map { Set($0.members) } ?? []) == [["a", "a2"], ["c", "d"]])
+    #expect(groups?.series.map { Set($0.members) } == [["a", "a2", "b"]])
+
+    // Calibrating can't hide copies: a matcher that refuses everything still finds them.
+    s.matcher = Matcher(weights: [30, 10, 10], bias: -100)
+    let (strict, _) = await Similarity.analyze(items, assets, s, cache: cache) { _ in }
+    #expect(Set(strict?.duplicates.map { Set($0.members) } ?? []) == [["a", "a2"], ["c", "d"]])
+    #expect(strict?.series.isEmpty == true)
 }
 

@@ -1,6 +1,6 @@
 # EvictLib on the App Store
 
-Everything App Store Connect asks for, ready to paste. Previews: `screenshots/` (1320 × 2868, rebuilt with `store.py` from the app screens in `raw/`). App Store Connect's main iPhone slot now takes 6.3" (1206 × 2622): resize with `sips -z 2622 1206`. Share image: `og.html` → `docs/og.png`.
+Everything App Store Connect asks for, ready to paste. Previews: `screenshots/` (1320 × 2868, rebuilt with `store.py` from the app screens in `raw/`; the simulator needs Mac-made fingerprints for Duplicates and Bursts, see EvictLib-tools). App Store Connect's main iPhone slot now takes 6.3" (1206 × 2622): resize with `sips -z 2622 1206`. Share image: `og.html` → `docs/og.png`.
 
 ## App information
 
@@ -40,8 +40,8 @@ Every photo and video is sorted by its real file size, so you start with what fr
 SWIPE TO SORT
 Go through your library one item at a time, largest first. Swipe left to delete, right to keep, up to mark as a favorite. Videos and Live Photos play right on the card, and Undo is always there.
 
-SIMILAR PHOTOS AND BURSTS
-Near-duplicates and bursts are grouped together. EvictLib keeps the sharpest shot and selects the rest, so you only have to confirm.
+DUPLICATES AND BURSTS
+Near-identical copies are grouped: EvictLib keeps the sharpest one and selects the rest, so you only have to confirm. Bursts and series of look-alike shots are laid out side by side, full screen if you like, and you pick what goes. A few "same shot?" questions teach EvictLib what you consider a series.
 
 COMPRESS WITHOUT LOSING THE MEMORY
 Turn heavy videos into HEVC and photos into HEIC, or keep only the still of a Live Photo. The new version keeps the date, location, favorite, albums and metadata of the original.
@@ -68,14 +68,14 @@ Everything happens on your iPhone. No account, no server, no upload, no tracking
 
 ## App Review notes
 
-No account or sign-in. EvictLib works on the photo library: it reads sizes, groups similar photos on the device and, only when the user taps an action, deletes, compresses or converts items through PhotoKit. Every deletion is confirmed by the iOS system dialog and goes to Recently Deleted. With limited photo access, the app works on the selected items. Reminders are local notifications.
+No account or sign-in. EvictLib works on the photo library: it reads sizes, groups duplicates and look-alike series on the device and, only when the user taps an action, deletes, compresses or converts items through PhotoKit. Every deletion is confirmed by the iOS system dialog and goes to Recently Deleted. With limited photo access, the app works on the selected items. Reminders are local notifications.
 
 ## Screenshot captions
 
 1. See what fills your iPhone · Measured on your iPhone. Nothing is uploaded.
 2. Biggest files first · Pick a few videos, free gigabytes.
 3. Swipe to sort · Left to delete, right to keep. Largest first.
-4. Keep the best shot · Look-alikes grouped, extras pre-selected.
+4. Keep the best shot · Near-identical copies grouped, extras pre-selected.
 5. Shrink, don't delete · Same memories, a fraction of the space.
 6. Clean up while you play · Daily 10, On This Day, a 60-second sprint.
 7. This or That · Two look-alikes. Tap the one to keep.
@@ -90,4 +90,5 @@ Internal group « Vassili », automatic distribution of every uploaded build.
 | Version | Build | Sent | Status |
 | --- | --- | --- | --- |
 | 1.0 | 1 | 2026-12-20 | 2.1 Information Needed (screen recording + questions) |
-| 1.0 | 2 | 2026-12-21 | Waiting for Review: onboarding added, answers in `review-reply.md`, recording attached |
+| 1.0 | 2 | 2026-12-21 | Replaced by build 3 before review: onboarding added, answers in `review-reply.md`, recording attached |
+| 1.0 | 3 | 2026-12-21 | Duplicates split from Bursts (series of look-alikes, nothing pre-selected, full-screen viewer), "same shot?" calibration |

@@ -215,7 +215,7 @@ struct HomeView: View {
 
     private var recommendations: some View {
         let items = library.items
-        let bursts = library.bursts.reduce(0) { $0 + library.gain($1) }
+        let bursts = library.allBursts.reduce(0) { $0 + library.gain($1) }
         let live = items.reduce(0) { $0 + $1.liveGain }
         let compress = items.reduce(0) { $0 + library.compression.gain($1) }
         let top = items.lazy.filter { !$0.isProtected }.prefix(50).reduce(Int64(0)) { $0 + $1.size }
@@ -231,18 +231,19 @@ struct HomeView: View {
                 }
                 link("Largest Items", "Top 50, biggest first", icon: "scalemass", color: .blue, savings: top) { WeightList() }
                 divider
-                if let similar = library.similar {
-                    let gain = similar.reduce(0) { $0 + library.gain($1) }
-                    link("Similar Photos", similar.isEmpty ? "No near-duplicates" : "\(similar.count) groups found",
-                         icon: "square.on.square", color: .indigo, savings: gain) { ClustersView(mode: .similar) }
+                if let duplicates = library.duplicates {
+                    let gain = duplicates.reduce(0) { $0 + library.gain($1) }
+                    link("Duplicates", duplicates.isEmpty ? "No identical copies" : "\(duplicates.count) groups found",
+                         icon: "square.on.square", color: .indigo, savings: gain) { ClustersView(mode: .duplicates) }
                 } else {
-                    link("Similar Photos", "Analyzing… \((library.analysis ?? 0).formatted(.percent.precision(.fractionLength(0))))", icon: "square.on.square",
-                         color: .indigo, savings: 0) { ClustersView(mode: .similar) }
+                    link("Duplicates", "Analyzing… \((library.analysis ?? 0).formatted(.percent.precision(.fractionLength(0))))", icon: "square.on.square",
+                         color: .indigo, savings: 0) { ClustersView(mode: .duplicates) }
                 }
                 // Only what can actually free space is listed.
                 if bursts > 0 {
+                    let count = library.bursts.count + library.series.count
                     divider
-                    link("Bursts", "\(library.bursts.count) bursts", icon: "square.stack.3d.down.right", color: .orange,
+                    link("Bursts", "\(count) \(count == 1 ? "group" : "groups") to review", icon: "square.stack.3d.down.right", color: .orange,
                          savings: bursts) { ClustersView(mode: .bursts) }
                 }
                 if live > 0 {

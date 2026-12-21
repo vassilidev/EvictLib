@@ -215,8 +215,16 @@ final class Library {
     var kept: Set<String> = Store.load("kept.plist") ?? [] { didSet { saveSoon() } }      // swiped right
 
     var compression = Compression()
-    var similarity = SimilaritySettings() { didSet { if similarity != oldValue { startSimilarAnalysis(after: .milliseconds(500)) } } }
-    private(set) var similar: [Cluster]?            // nil until analyzed
+    var similarity: SimilaritySettings = Store.load("similarity.plist") ?? SimilaritySettings() {
+        didSet {
+            guard similarity != oldValue else { return }
+            Store.save(similarity, "similarity.plist")
+            startSimilarAnalysis(after: .milliseconds(500))
+        }
+    }
+    private(set) var duplicates: [Cluster]?         // near-identical copies, nil until analyzed
+    private(set) var series: [Cluster] = []         // look-alikes taken seconds apart, shown with bursts
+    private(set) var pairs: [PhotoPair] = []        // photos taken close together, for calibration
     private(set) var analysis: Double?              // runs on its own, whatever screen is shown
     private var prints: [String: Print]?
     private var analysisTask: Task<Void, Never>?
@@ -275,7 +283,8 @@ final class Library {
         isLimited = PHPhotoLibrary.authorizationStatus(for: .readWrite) == .limited
         byID = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
         bursts = Similarity.bursts(items)
-        similar = similar?.compactMap { $0.pruned(to: assets) }
+        duplicates = duplicates?.compactMap { $0.pruned(to: assets) }
+        series = series.compactMap { $0.pruned(to: assets) }
         pending = pending.filter { assets[$0.key] != nil }
         replaced = replaced.filter { assets[$0.key] != nil }
         marked = marked.filter { assets[$0] != nil }
@@ -342,6 +351,16 @@ final class Library {
 
     func gain(_ g: Cluster) -> Int64 { extras(g).reduce(0) { $0 + (byID[$1]?.size ?? 0) } }
 
+    /// Native bursts and detected series together, the biggest first.
+    var allBursts: [Cluster] { (bursts + series).sorted { gain($0) > gain($1) } }
+
+    /// Every group of look-alikes once: the series, and the copies no series already holds.
+    var lookalikes: [Cluster]? {
+        duplicates.map { copies in
+            series + copies.filter { c in !series.contains { Set($0.members).isSuperset(of: c.members) } }
+        }
+    }
+
     func setFavorite(_ id: String, _ on: Bool) async {
         guard let a = assets[id] else { return }
         try? await PHPhotoLibrary.shared().performChanges { PHAssetChangeRequest(for: a).isFavorite = on }
@@ -377,17 +396,34 @@ final class Library {
                 self.analysis = p
             }
         }
-        trace("similar: \(groups.map { "\($0.count) groups" } ?? "cancelled"), \(newPrints.count) fingerprints")
+        trace("similar: \(groups.map { "\($0.duplicates.count) duplicates, \($0.series.count) series" } ?? "cancelled"), \(newPrints.count) fingerprints")
         if analysisRun == run { analysis = nil }
         if newPrints.count != cache.count || groups != nil {
             prints = newPrints
             Task.detached { Store.save(newPrints, "prints.plist", cache: true) }
         }
         if let groups {
-            similar = groups
+            duplicates = groups.duplicates
+            series = groups.series
             analyzed = (items.count, settings)
+            let pool = await Task.detached(priority: .utility) { Similarity.pairs(items, newPrints, settings) }.value
+            if analysisRun == run { pairs = pool }
             startInsights()
         }
+    }
+
+    /// Refits the matcher on the user's "same shot?" answers; the groups follow.
+    func calibrate(_ answers: [(signals: [Double], same: Bool)]) {
+        var s = similarity
+        s.matcher = Matcher.fit(answers, prior: s.matcher)
+        s.calibrated = .now
+        trace("calibration: \(answers.count) answers → weights \(s.matcher.weights.map { Int($0.rounded()) }), bias \((s.matcher.bias * 100).rounded() / 100)")
+        similarity = s
+    }
+
+    func resetCalibration() {
+        similarity.matcher = Matcher()
+        similarity.calibrated = nil
     }
 
     // MARK: Insights (documents, dark and blurry photos)

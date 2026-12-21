@@ -6,7 +6,7 @@ shots = [  # (raw stem, title, subtitle)
     ('01-home', 'See what fills<br>your iPhone', 'Measured on your iPhone. Nothing is uploaded.'),
     ('02-largest', 'Biggest files first', 'Pick a few videos, free gigabytes.'),
     ('03-swipe', 'Swipe to sort', 'Left to delete, right to keep. Largest first.'),
-    ('04-similar', 'Keep the best shot', 'Look-alikes grouped, extras pre-selected.'),
+    ('04-duplicates', 'Keep the best shot', 'Near-identical copies grouped, extras pre-selected.'),
     ('05-compress', 'Shrink, don’t delete', 'Same memories, a fraction of the space.'),
     ('06-play', 'Clean up while<br>you play', 'Daily 10, On This Day, a 60-second sprint.'),
     ('07-thisorthat', 'This or That', 'Two look-alikes. Tap the one to keep.'),

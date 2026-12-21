@@ -215,39 +215,78 @@ struct CompressionPreview: View {
     }
 }
 
-// MARK: Bursts and similar photos
+// MARK: Duplicates and bursts
 
-enum ClusterMode { case bursts, similar }
+enum ClusterMode { case duplicates, bursts }
 
+/// Duplicates: near-identical copies, the extras pre-selected. Bursts: native bursts and series of look-alikes,
+/// nothing selected for the user.
 struct ClustersView: View {
     @Environment(Library.self) private var library
     let mode: ClusterMode
     @State private var selection: Set<String> = []
     @State private var seen: Set<String> = []
     @State private var showSettings = false
+    @State private var calibrating = false
+    @State private var viewing: Cluster?
 
     var body: some View {
-        let clusters = mode == .bursts ? library.bursts : (library.similar ?? [])
+        let analyzed = library.duplicates != nil
+        let clusters = mode == .bursts ? library.allBursts : (library.duplicates ?? [])
+        // Only series depend on the matcher, so tuning lives with bursts.
+        let canTune = mode == .bursts && analyzed && library.pairs.count >= Calibration.minimumPool
+        let percent = (library.analysis ?? 0).formatted(.percent.precision(.fractionLength(0)))
         List {
-            if mode == .similar && library.similar == nil {
-                ProgressView("Analyzing photos… \(Int((library.analysis ?? 0) * 100))%", value: library.analysis ?? 0)
-            } else if clusters.isEmpty {
-                ContentUnavailableView("Nothing Found", systemImage: mode == .bursts ? "square.stack.3d.down.right" : "square.on.square")
+            if canTune && library.similarity.calibrated == nil && !library.series.isEmpty {
+                Section { CalibrationOffer { calibrating = true } }
             }
-            ForEach(clusters) { ClusterRow(cluster: $0, selection: $selection) }
+            Section {
+                if !analyzed {
+                    ProgressView(mode == .bursts ? "Looking for series… \(percent)" : "Analyzing photos… \(percent)",
+                                 value: library.analysis ?? 0)
+                } else if clusters.isEmpty {
+                    empty(canTune: canTune)
+                }
+                ForEach(clusters) { c in
+                    ClusterRow(cluster: c, picksBest: mode == .duplicates, selection: $selection) { viewing = c }
+                }
+            } footer: {
+                if mode == .bursts && !clusters.isEmpty {
+                    Text("Nothing is selected for you. Tap the photos to delete, or View to see a group full screen.")
+                }
+            }
         }
-        .navigationTitle(mode == .bursts ? "Bursts" : "Similar Photos")
-        .toolbar {
-            if mode == .similar { Button("Settings", systemImage: "slider.horizontal.3") { showSettings = true } }
-        }
+        .navigationTitle(mode == .bursts ? "Bursts" : "Duplicates")
+        .toolbar { Button("Settings", systemImage: "slider.horizontal.3") { showSettings = true } }
         .safeAreaInset(edge: .bottom) {
             ActionBar(verb: "Delete", actions: actions(selection, .delete)) { selection = [] }
         }
         .sheet(isPresented: $showSettings) { SimilaritySettingsForm() }
-        // Every item but the best one is pre-selected, once per group: a refresh never resets what you changed.
+        .fullScreenCover(isPresented: $calibrating) { CalibrationView() }
+        .fullScreenCover(item: $viewing) { ClusterViewer(cluster: $0, selection: $selection) }
+        // Copies: every item but the best one is pre-selected, once per group, so a refresh never resets a change.
         .task(id: clusters.map(\.id)) {
+            guard mode == .duplicates else { return }
             for c in clusters where !seen.contains(c.id) { selection.formUnion(library.extras(c)) }
             seen.formUnion(clusters.map(\.id))
+        }
+    }
+
+    @ViewBuilder private func empty(canTune: Bool) -> some View {
+        if mode == .duplicates {
+            ContentUnavailableView("No Duplicates", systemImage: "square.on.square",
+                                   description: Text("No identical copies found. Look-alikes taken seconds apart are in Bursts."))
+        } else {
+            ContentUnavailableView {
+                Label("Nothing Found", systemImage: "square.stack.3d.down.right")
+            } description: {
+                if canTune { Text("Photos taken seconds apart didn't look alike enough. Tell EvictLib what you consider the same shot.") }
+            } actions: {
+                if canTune {
+                    Button("Tune Series Detection") { calibrating = true }
+                        .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(.indigo)
+                }
+            }
         }
     }
 }
@@ -255,24 +294,31 @@ struct ClustersView: View {
 struct ClusterRow: View {
     @Environment(Library.self) private var library
     let cluster: Cluster
+    var picksBest = true
     @Binding var selection: Set<String>
+    var view: () -> Void = {}
 
     var body: some View {
         let items = cluster.members.compactMap { library.byID[$0] }
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("\(items.count) items · \(Int((cluster.similarity * 100).rounded()))% similar").font(.subheadline.bold())
+                Text(picksBest ? "\(items.count) items · \(Int((cluster.similarity * 100).rounded()))% similar" : summary(items))
+                    .font(.subheadline.bold())
                 Spacer()
-                Button("Keep Best") {
-                    selection.subtract(cluster.members)
-                    selection.formUnion(library.extras(cluster))
+                if picksBest {
+                    Button("Keep Best") {
+                        selection.subtract(cluster.members)
+                        selection.formUnion(library.extras(cluster))
+                    }
+                    .buttonStyle(.borderless).font(.subheadline)
+                } else {
+                    Button("View", action: view).buttonStyle(.borderless).font(.subheadline)
                 }
-                .buttonStyle(.borderless).font(.subheadline)
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 2) {
                     ForEach(items) { item in
-                        AssetCell(item: item, selected: selection.contains(item.id), best: cluster.keep.contains(item.id),
+                        AssetCell(item: item, selected: selection.contains(item.id), best: picksBest && cluster.keep.contains(item.id),
                                   onTap: { selection.formSymmetricDifference([item.id]) })
                             .frame(width: 110)
                     }
@@ -281,11 +327,134 @@ struct ClusterRow: View {
         }
         .padding(.vertical, 4)
     }
+
+    /// "6 photos · 4 sec": how many, and over how long.
+    private func summary(_ items: [Item]) -> String {
+        let count = "\(items.count) \(items.contains(where: \.isVideo) ? "items" : "photos")"
+        let dates = items.compactMap(\.date)
+        guard let first = dates.min(), let last = dates.max(), last.timeIntervalSince(first) >= 1 else { return count }
+        let span = Duration.seconds(last.timeIntervalSince(first).rounded())
+        return "\(count) · \(span.formatted(.units(allowed: [.hours, .minutes, .seconds], width: .abbreviated, maximumUnitCount: 2)))"
+    }
+}
+
+/// A group full screen, one item at a time, to pick what goes. Nothing is selected for the user.
+struct ClusterViewer: View {
+    @Environment(Library.self) private var library
+    let cluster: Cluster
+    @Binding var selection: Set<String>
+    @State private var current: String?
+    @State private var playing: Item?
+    @State private var haptic = 0
+    @State private var preloader = SwipePreloader()
+
+    var body: some View {
+        let items = cluster.members.compactMap { library.byID[$0] }
+        let index = items.firstIndex { $0.id == current } ?? 0
+        ZStack {
+            Color.black.ignoresSafeArea()
+            TabView(selection: $current) {
+                ForEach(items) { item in
+                    FullBleed(asset: library.assets[item.id], fit: true)
+                        .tag(item.id as String?)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("\(item.kind.rawValue), \(item.size.fileSize)")
+                }
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .ignoresSafeArea()
+        }
+        .safeAreaInset(edge: .top) {
+            if !items.isEmpty {
+                GameBar(title: "\(index + 1) of \(items.count)", subtitle: facts(items[index])) {
+                    let picked = items.filter { selection.contains($0.id) }.count
+                    if picked > 0 { Text("\(picked) selected") }
+                }
+            }
+        }
+        .safeAreaInset(edge: .bottom) { if !items.isEmpty { controls(items, items[index]) } }
+        .sensoryFeedback(.selection, trigger: haptic)
+        .environment(\.colorScheme, .dark)      // photos on black, like the games
+        .onAppear { if current == nil { current = items.first?.id } }
+        .task(id: current) {
+            let near = items.indices.filter { abs($0 - index) <= 1 }.map { items[$0] }
+            preloader.prepare(near.compactMap { library.assets[$0.id] }.filter { $0.mediaType == .image })
+        }
+        .onDisappear { preloader.prepare([]) }
+        .fullScreenCover(item: $playing) { item in
+            if let asset = library.assets[item.id] { PlayerView(asset: asset) }
+        }
+    }
+
+    private func controls(_ items: [Item], _ item: Item) -> some View {
+        let selected = selection.contains(item.id)
+        return VStack(spacing: 10) {
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 4) {
+                        ForEach(items) { i in
+                            Button { withAnimation { current = i.id } } label: {
+                                Thumbnail(asset: library.assets[i.id], side: 120)
+                                    .frame(width: 46, height: 46)
+                                    .clipShape(.rect(cornerRadius: 6))
+                                    .overlay {
+                                        if selection.contains(i.id) {
+                                            RoundedRectangle(cornerRadius: 6).fill(.black.opacity(0.35))
+                                            Image(systemName: "checkmark.circle.fill").foregroundStyle(.white, .blue)
+                                        }
+                                    }
+                                    .overlay {
+                                        RoundedRectangle(cornerRadius: 6).strokeBorder(.white, lineWidth: i.id == item.id ? 2 : 0)
+                                    }
+                            }
+                            .buttonStyle(.plain)
+                            .id(i.id)
+                            .accessibilityLabel("Item \((items.firstIndex { $0.id == i.id } ?? 0) + 1)")
+                            .accessibilityAddTraits(selection.contains(i.id) ? .isSelected : [])
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                }
+                .onChange(of: item.id) { withAnimation { proxy.scrollTo(item.id, anchor: .center) } }
+            }
+            HStack(spacing: 10) {
+                if item.isPlayable {
+                    Button { playing = item } label: {
+                        Image(systemName: "play.fill").font(.title3.weight(.semibold)).frame(width: 56, height: 56)
+                    }
+                    .buttonStyle(PressStyle())
+                    .glassBackground(Circle(), interactive: true)
+                    .accessibilityLabel("Play")
+                }
+                Button {
+                    selection.formSymmetricDifference([item.id])
+                    haptic += 1
+                } label: {
+                    Label(selected ? "Selected" : "Select", systemImage: selected ? "checkmark.circle.fill" : "circle")
+                        .font(.headline)
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(.white, selected ? Color.blue : Color.white)
+                        .frame(maxWidth: .infinity, minHeight: 56)
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(PressStyle())
+                .glassBackground(Capsule(), interactive: true)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+            .padding(.horizontal, 16)
+        }
+        .padding(.bottom, 8)
+    }
+
+    private func facts(_ item: Item) -> String {
+        [item.size.fileSize, item.date?.formatted(date: .omitted, time: .standard)].compactMap { $0 }.joined(separator: " · ")
+    }
 }
 
 struct SimilaritySettingsForm: View {
     @Environment(Library.self) private var library
     @Environment(\.dismiss) private var dismiss
+    @State private var calibrating = false
 
     var body: some View {
         @Bindable var library = library
@@ -302,8 +471,19 @@ struct SimilaritySettingsForm: View {
                          : "Compares the whole library. Much slower.")
                 }
                 Section {
-                    slider("Similarity", $library.similarity.similar, 0.7...0.99, "\(Int(library.similarity.similar * 100))%")
-                    slider("Exact Duplicate", $library.similarity.exact, 0.95...1, "\(Int(library.similarity.exact * 100))%")
+                    Button("Tune with a Few Questions") { calibrating = true }
+                        .disabled(library.pairs.count < Calibration.minimumPool)
+                    if library.similarity.calibrated != nil {
+                        Button("Reset Tuning", role: .destructive) { library.resetCalibration() }
+                    }
+                } footer: {
+                    if let date = library.similarity.calibrated {
+                        Text("Tuned \(date.formatted(.relative(presentation: .named))) from your answers.")
+                    } else {
+                        Text("EvictLib compares what each photo shows, where its light falls and its colors. Your answers set how close photos must be to form a series.")
+                    }
+                }
+                Section {
                     Toggle("Include Videos", isOn: $library.similarity.videos)
                 }
             }
@@ -312,6 +492,7 @@ struct SimilaritySettingsForm: View {
             .toolbar { Button("Done") { dismiss() } }
         }
         .presentationDetents([.medium, .large])
+        .fullScreenCover(isPresented: $calibrating) { CalibrationView() }
     }
 
     private func slider(_ title: String, _ value: Binding<Double>, _ range: ClosedRange<Double>, _ label: String) -> some View {

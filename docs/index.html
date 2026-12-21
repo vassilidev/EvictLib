@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>EvictLib · Free up photo storage on your iPhone</title>
-<meta name="description" content="See what takes the most space in your photo library and get it back in a few taps: largest items, similar photos, compression, swipe sorting. No account, nothing leaves your iPhone. Coming soon to the App Store.">
+<meta name="description" content="See what takes the most space in your photo library and get it back in a few taps: largest items, duplicates and bursts, compression, swipe sorting. No account, nothing leaves your iPhone. Coming soon to the App Store.">
 <meta name="author" content="Vassili JOFFROY">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <link rel="canonical" href="https://evictlib.com/">
@@ -16,7 +16,7 @@
 <meta property="og:image" content="https://evictlib.com/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="EvictLib: get your photo storage back. Three iPhone screens: storage summary, similar photos, swipe sorting">
+<meta property="og:image:alt" content="EvictLib: get your photo storage back. Three iPhone screens: storage summary, duplicates, swipe sorting">
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="EvictLib · Free up photo storage on your iPhone">
@@ -28,7 +28,7 @@
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   "name": "EvictLib",
-  "description": "See what takes the most space in your photo library and get it back in a few taps: largest items, similar photos, compression, swipe sorting. No account, nothing leaves your iPhone.",
+  "description": "See what takes the most space in your photo library and get it back in a few taps: largest items, duplicates and bursts, compression, swipe sorting. No account, nothing leaves your iPhone.",
   "url": "https://evictlib.com/",
   "image": "https://evictlib.com/og.png",
   "applicationCategory": "MultimediaApplication",
@@ -246,7 +246,7 @@
   @keyframes bin { 0%, 16% { opacity: 0; } 26%, 40% { opacity: 1; } 41%, 100% { opacity: 0; } }
   @keyframes next { 0%, 30% { transform: translateY(-8px) scale(.93); } 46%, 86% { transform: none; } 100% { transform: translateY(-8px) scale(.93); } }
 
-  /* Similar Photos: three get picked, then go; the best one stays */
+  /* Duplicates: three get picked, then go; the best one stays */
   .s-sim { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 8px; }
   .s-sim .ph { border-radius: 9px; }
   .s-sim .soft { filter: blur(1.2px) saturate(.85); }
@@ -481,7 +481,7 @@
       <div class="receipt">
         <ol class="num" id="steps">
           <li class="done"><span class="tick"><svg class="icon" aria-hidden="true"><use href="#i-tick"/></svg></span><span><b>Largest Items and Compress</b><span class="d">Heavy videos to HEVC, photos to HEIC</span></span><span class="gain">−22 GB</span></li>
-          <li class="done"><span class="tick"><svg class="icon" aria-hidden="true"><use href="#i-tick"/></svg></span><span><b>Similar Photos and Bursts</b><span class="d">The best shot kept, the rest selected</span></span><span class="gain">−10 GB</span></li>
+          <li class="done"><span class="tick"><svg class="icon" aria-hidden="true"><use href="#i-tick"/></svg></span><span><b>Duplicates and Bursts</b><span class="d">Copies cleared, bursts sorted shot by shot</span></span><span class="gain">−10 GB</span></li>
           <li class="done"><span class="tick"><svg class="icon" aria-hidden="true"><use href="#i-tick"/></svg></span><span><b>Live Photos to stills</b><span class="d">The photo stays, the video half goes</span></span><span class="gain">−4 GB</span></li>
           <li class="done"><span class="tick"><svg class="icon" aria-hidden="true"><use href="#i-tick"/></svg></span><span><b>Swipe</b><span class="d">Heaviest first, left deletes, right keeps</span></span><span class="gain">−4 GB</span></li>
         </ol>
@@ -500,7 +500,7 @@
     <div class="rail" id="rail" tabindex="0" role="region" aria-label="App screens">
       <div class="shelf">
         <figure class="phone">
-          <img src="home-light.jpg" alt="EvictLib home: library size by type, then Largest Items, Similar Photos and Compress with their savings" width="720" height="1566" loading="lazy">
+          <img src="home-light.jpg" alt="EvictLib home: library size by type, then Largest Items, Duplicates, Bursts, Live Photos and Compress with their savings" width="720" height="1566" loading="lazy">
           <figcaption><b>Clean</b>Every recommendation shows what it frees before you tap.</figcaption>
         </figure>
         <figure class="phone">
@@ -554,8 +554,8 @@
         </div>
       </li>
       <li class="b-sim">
-        <div class="hd"><span class="tile" style="--c:var(--indigo)"><svg class="icon" aria-hidden="true"><use href="#i-similar"/></svg></span><h3>Similar Photos</h3></div>
-        <p>Look-alikes and bursts grouped. The best shot stays.</p>
+        <div class="hd"><span class="tile" style="--c:var(--indigo)"><svg class="icon" aria-hidden="true"><use href="#i-similar"/></svg></span><h3>Duplicates &amp; Bursts</h3></div>
+        <p>Copies grouped, the best one stays. Bursts laid out so you pick.</p>
         <div class="stage s-sim" aria-hidden="true">
           <span class="ph dusk keep"><em class="best">Best</em></span>
           <span class="ph dusk go" style="--sx:64%"><i class="pick p1"><b><svg class="icon"><use href="#i-tick"/></svg></b></i></span>
@@ -590,7 +590,7 @@
         <p>When it’s time, or when new photos pile up.</p>
         <div class="stage s-remind ph night" aria-hidden="true">
           <p class="clock">9:41</p>
-          <div class="note n1"><img src="icon.png" width="26" height="26" alt=""><div><p><b>Time for a quick cleanup</b><small>now</small></p><p>2.1 GB can be freed from similar photos.</p></div></div>
+          <div class="note n1"><img src="icon.png" width="26" height="26" alt=""><div><p><b>Time for a quick cleanup</b><small>now</small></p><p>2.1 GB can be freed from duplicates.</p></div></div>
           <div class="note n2"><img src="icon.png" width="26" height="26" alt=""><div><p><b>142 new photos and videos</b><small>2h ago</small></p><p>Sort them while you still remember which ones matter.</p></div></div>
         </div>
       </li>

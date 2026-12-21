@@ -71,8 +71,8 @@ enum Reminders {
     }
 
     /// The single biggest win right now, in one sentence.
-    static func pitch(similar: Int64, bursts: Int64, live: Int64, largest: Int64) -> String {
-        let wins: [(Int64, String)] = [(similar, "from similar photos"), (bursts, "from bursts"),
+    static func pitch(duplicates: Int64, bursts: Int64, live: Int64, largest: Int64) -> String {
+        let wins: [(Int64, String)] = [(duplicates, "from duplicates"), (bursts, "from bursts"),
                                        (live, "by turning Live Photos into stills")]
         if let best = wins.max(by: { $0.0 < $1.0 }), best.0 >= 100_000_000 {
             return "\(best.0.fileSize) can be freed \(best.1)."
@@ -123,8 +123,8 @@ enum Reminders {
 
 extension Library {
     var reminderPitch: String {
-        Reminders.pitch(similar: similar?.reduce(0) { $0 + gain($1) } ?? 0,
-                        bursts: bursts.reduce(0) { $0 + gain($1) },
+        Reminders.pitch(duplicates: duplicates?.reduce(0) { $0 + gain($1) } ?? 0,
+                        bursts: allBursts.reduce(0) { $0 + gain($1) },
                         live: items.reduce(0) { $0 + $1.liveGain },
                         largest: items.lazy.filter { !$0.isProtected }.prefix(50).reduce(0) { $0 + $1.size })
     }

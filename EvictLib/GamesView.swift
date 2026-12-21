@@ -88,7 +88,7 @@ struct GamesView: View {
     }
 
     private var duelDetail: String {
-        guard let similar = library.similar else {
+        guard let similar = library.lookalikes else {
             return "Finding look-alikes… \((library.analysis ?? 0).formatted(.percent.precision(.fractionLength(0))))"
         }
         let groups = Decks.duels(similar, open: { library.byID[$0].map(library.needsSorting) ?? false }, size: { _ in 0 }).count
@@ -468,7 +468,7 @@ struct DuelGame: View {
         .safeAreaInset(edge: .top) { if duel == nil || pair != nil { bar } }
         .safeAreaInset(edge: .bottom) { if pair != nil { controls } }
         .sensoryFeedback(.impact(weight: .medium), trigger: haptic)
-        .task(id: library.similar == nil) { prepare() }
+        .task(id: library.duplicates == nil) { prepare() }
         .task(id: pair.map { [$0.champion, $0.challenger] }) {
             let ids = (pair.map { [$0.champion, $0.challenger] } ?? []) + (duel?.upcoming ?? [])
             preloader.prepare(ids.compactMap { library.assets[$0] }.filter { $0.mediaType == .image })
@@ -477,7 +477,7 @@ struct DuelGame: View {
     }
 
     private func prepare() {
-        guard duel == nil, let similar = library.similar else { return }
+        guard duel == nil, let similar = library.lookalikes else { return }
         duel = Duel(Decks.duels(similar, open: { library.byID[$0].map(library.needsSorting) ?? false },
                                 size: { library.byID[$0]?.size ?? 0 }))
     }

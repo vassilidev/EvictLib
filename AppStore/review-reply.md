@@ -10,6 +10,7 @@ Thank you for the review. Here is the information requested; it is also in the A
 
 1. Screen recording
 Attached (EvictLib-review.mp4). Recorded on an iPhone 18 Pro running iOS 27.2.1, starting at app launch: the two welcome screens, the storage summary and recommendations, Largest Items with the iOS deletion confirmation (declined, so nothing is deleted), Similar Photos, Compress and the Swipe tab. Photo access had already been granted on this iPhone, so the iOS permission prompt does not appear; on a first install it appears right after the second welcome screen.
+Since this recording (build 2), build 3 splits Similar Photos in two: Duplicates (near-identical copies, extras pre-selected, the best one kept) and Bursts (native bursts and series of look-alike shots, nothing pre-selected, with a full-screen viewer to pick what goes).
 
 2. Purpose and target audience
 EvictLib is for iPhone owners whose photo library fills their iPhone or iCloud storage. It finds what takes the most space (long videos, near-duplicate photos and bursts, Live Photos, screen recordings, screenshots, photos of documents, blurry or dark shots) and lets the user delete, compress or keep them in a few taps. Everything is analyzed on the device. The value: users get gigabytes back without buying more storage and without sending their photos anywhere.
@@ -17,7 +18,7 @@ EvictLib is for iPhone owners whose photo library fills their iPhone or iCloud s
 3. Setup and main features
 No account, no login, no sample files. The app works with the photo library of the device; results are most visible with a library that contains a few videos and several similar photos of the same scene.
 - First launch: two short welcome screens, then the iOS photo library prompt. With full access the app works on the whole library; with a selection it works on the selected items and offers to add more.
-- Clean tab: storage summary and recommendations (Largest Items, Similar Photos, Bursts, Live Photos, Compress, Screen Recordings, Screenshots, From Apps, Documents & Receipts, Blurry & Dark). Select items, then Delete (iOS asks for confirmation and the items stay in Recently Deleted for 30 days) or Compress (a smaller HEVC or HEIC copy replaces the original and keeps its date, location, favorite and albums).
+- Clean tab: storage summary and recommendations (Largest Items, Duplicates, Bursts, Live Photos, Compress, Screen Recordings, Screenshots, From Apps, Documents & Receipts, Blurry & Dark). Select items, then Delete (iOS asks for confirmation and the items stay in Recently Deleted for 30 days) or Compress (a smaller HEVC or HEIC copy replaces the original and keeps its date, location, favorite and albums).
 - Swipe tab: one item at a time, largest first. Swipe left to delete, right to keep, up to add to Favorites. Undo is always available.
 - Play tab: four optional mini-games built on the same sorting: Daily 10, On This Day, 60-Second Sprint, This or That.
 - Bell button: optional local reminders (every day, week or two weeks, or when many new photos arrive). Clock button: history of past cleanups.

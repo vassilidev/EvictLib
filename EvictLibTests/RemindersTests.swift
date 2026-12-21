@@ -15,8 +15,8 @@ import Testing
 }
 
 @Test func pitchLeadsWithTheBiggestWin() {
-    #expect(Reminders.pitch(similar: 2_000_000_000, bursts: 3_000_000_000, live: 0, largest: 9_000_000_000)
+    #expect(Reminders.pitch(duplicates: 2_000_000_000, bursts: 3_000_000_000, live: 0, largest: 9_000_000_000)
             == "\(Int64(3_000_000_000).fileSize) can be freed from bursts.")
-    #expect(Reminders.pitch(similar: 50_000_000, bursts: 0, live: 0, largest: 9_000_000_000).hasPrefix("Your 50 largest items"))
-    #expect(Reminders.pitch(similar: 0, bursts: 0, live: 0, largest: 0) == "A few swipes are enough to free some space.")
+    #expect(Reminders.pitch(duplicates: 50_000_000, bursts: 0, live: 0, largest: 9_000_000_000).hasPrefix("Your 50 largest items"))
+    #expect(Reminders.pitch(duplicates: 0, bursts: 0, live: 0, largest: 0) == "A few swipes are enough to free some space.")
 }

@@ -15,7 +15,7 @@ Made by **Vassili JOFFROY** ([@vassilidev](https://github.com/vassilidev)).
 ## What it does
 
 - **Largest Items**: your photos and videos sorted by size, biggest first.
-- **Similar Photos and Bursts**: duplicates grouped, the best shot kept.
+- **Duplicates and Bursts**: near-identical copies grouped with the best one kept; bursts and series of look-alikes laid out so you pick what goes, nothing pre-selected. A few "same shot?" questions tune how series are found.
 - **Compress**: makes heavy videos and photos smaller, keeping date, location and albums.
 - **Live Photos to stills**: keeps the photo, drops the video part.
 - **Swipe**: left to delete, right to keep, up to favorite.

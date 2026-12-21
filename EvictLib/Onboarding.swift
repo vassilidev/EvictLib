@@ -45,8 +45,8 @@ struct OnboardingView: View {
             VStack(alignment: .leading, spacing: 28) {
                 Feature(icon: "scalemass", color: .blue, title: "Biggest First",
                         detail: "See the videos and photos that take the most space, sorted by size.")
-                Feature(icon: "square.on.square", color: .indigo, title: "Similar Photos",
-                        detail: "Look-alikes and bursts are grouped. Keep the best shot, select the rest.")
+                Feature(icon: "square.on.square", color: .indigo, title: "Duplicates & Bursts",
+                        detail: "Identical copies are found for you. Bursts are laid out so you pick what goes.")
                 Feature(icon: "hand.draw", color: .pink, title: "Swipe to Sort",
                         detail: "Left to delete, right to keep, up to add to Favorites.")
                 Feature(icon: "arrow.down.right.and.arrow.up.left", color: .teal, title: "Compress",
