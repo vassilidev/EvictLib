@@ -33,6 +33,7 @@ struct Item: Identifiable {
     var burstPick = false           // frame picked by iOS or the user
     var slowMo = false
     var app: String? = nil          // saved by WhatsApp, Telegram… (from that app's album)
+    var layered = false             // spatial, Cinematic, animated: re-encoding would drop the 2nd view, focus track or frames
     var isProtected: Bool { isFavorite || inAlbum }
     var isVideo: Bool { kind == .video || kind == .recording }
 }
@@ -43,7 +44,8 @@ extension Item {
                   edited: m.edited, date: a.creationDate, duration: a.duration,
                   width: a.pixelWidth, height: a.pixelHeight, isFavorite: a.isFavorite, inAlbum: inAlbum,
                   burstID: a.burstIdentifier, burstPick: a.representsBurst || !a.burstSelectionTypes.isEmpty,
-                  slowMo: a.mediaSubtypes.contains(.videoHighFrameRate), app: app)
+                  slowMo: a.mediaSubtypes.contains(.videoHighFrameRate), app: app,
+                  layered: !a.mediaSubtypes.isDisjoint(with: [.spatialMedia, .videoCinematic, .photoAnimation]))
     }
 }
 
@@ -66,8 +68,12 @@ struct Meta: Codable {
 }
 
 extension PHAssetResource {
-    // ponytail: "fileSize" is an undocumented KVC key, the only way to read sizes without downloading originals.
-    var bytes: Int64 { (value(forKey: "fileSize") as? NSNumber)?.int64Value ?? 0 }
+    /// Size without downloading the original. iOS 27 made it public (`dataSize`, nil when unknown);
+    /// earlier systems only expose it through the "fileSize" key, which every one of them has.
+    var bytes: Int64 {
+        if #available(iOS 27, *) { return Int64(dataSize ?? 0) }
+        return (value(forKey: "fileSize") as? NSNumber)?.int64Value ?? 0
+    }
 }
 
 struct Filter {
@@ -119,6 +125,7 @@ struct Compression: Codable, Hashable {
 
     /// Estimated savings; 0 when not worth compressing (video already under target bitrate, HEIC, etc.).
     func gain(_ i: Item) -> Int64 {
+        guard !i.layered else { return 0 }
         let estimate: Double
         switch i.kind {
         case .video, .recording:
@@ -198,6 +205,7 @@ final class Library {
     private(set) var assets: [String: PHAsset] = [:]
     private(set) var bursts: [Cluster] = []
     private(set) var progress: Double?              // library scan
+    private(set) var isLimited = false              // the user shares only a selection of the library
 
     /// Work of the current cleanup, saved after every item so an interrupted run can be finished later.
     private(set) var pending: [String: Action] = Store.load("pending.plist") ?? [:]
@@ -264,6 +272,7 @@ final class Library {
         }.value
         self.items = items
         self.assets = assets
+        isLimited = PHPhotoLibrary.authorizationStatus(for: .readWrite) == .limited
         byID = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
         bursts = Similarity.bursts(items)
         similar = similar?.compactMap { $0.pruned(to: assets) }
@@ -475,6 +484,7 @@ final class Library {
                         report.failures.append("\(assets[id].map(Transformer.name) ?? id): no savings, skipped")
                     case .failure(let error):
                         trace("commit: \(id) failed: \(error)")
+                        if case Transformer.Failure.incomplete = error { pending[id] = nil }   // same result next time
                         report.failures.append("\(assets[id].map(Transformer.name) ?? id): \(error.localizedDescription)")
                     }
                     next()

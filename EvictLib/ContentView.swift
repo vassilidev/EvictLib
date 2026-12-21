@@ -63,6 +63,7 @@ struct RootView: View {
     @Environment(Library.self) private var library
     @Environment(\.openURL) private var openURL
     @AppStorage("tab") private var tab = 0
+    @State private var games = Games.shared
 
     var body: some View {
         TabView(selection: $tab) {
@@ -70,8 +71,13 @@ struct RootView: View {
                 .tabItem { Label("Clean", systemImage: "sparkles") }.tag(0)
             SwipeView()
                 .tabItem { Label("Swipe", systemImage: "hand.draw") }.tag(1)
+            NavigationStack(path: $games.path) { GamesView() }
+                .tabItem { Label("Play", systemImage: "gamecontroller") }.tag(2)
         }
         .task { if library.items.isEmpty { await library.scan() } }
+        // A game opened from a notification shows in the Play tab.
+        .onAppear { if !games.path.isEmpty { tab = 2 } }
+        .onChange(of: games.path) { if !games.path.isEmpty { tab = 2 } }
         .overlay {
             if let p = library.progress, library.items.isEmpty {
                 card { ProgressView("Scanning library…", value: p) }
@@ -83,12 +89,18 @@ struct RootView: View {
                 .transition(.opacity)
             }
         }
-        .alert(title(library.report), isPresented: Binding(get: { library.report != nil }, set: { if !$0 { library.report = nil } })) {
+        .alert(title(library.report), isPresented: Binding(get: { library.report != nil }, set: { if !$0 { finished() } })) {
             Button("Open Photos") { openURL(photosURL) }
             Button("OK", role: .cancel) {}
         } message: {
             Text(message(library.report))
         }
+    }
+
+    /// Right after space was freed is when a reminder makes sense, so that is when iOS asks.
+    private func finished() {
+        if library.report?.count ?? 0 > 0 { Task { await Reminders.authorize() } }
+        library.report = nil
     }
 
     private func card<C: View>(@ViewBuilder _ content: () -> C) -> some View {
@@ -106,7 +118,7 @@ struct RootView: View {
         guard let r else { return "" }
         var lines: [String] = []
         if r.cancelled { lines.append("New versions already created were kept. You can finish from the Clean tab.") }
-        if r.count > 0 { lines.append("Items are in Recently Deleted for 30 days. Empty it in Photos to free iCloud space now.") }
+        if r.count > 0 { lines.append("Items are in Recently Deleted for 30 days. Empty it in Photos to free the space now.") }
         lines += r.failures
         return lines.joined(separator: "\n")
     }
@@ -114,10 +126,55 @@ struct RootView: View {
 
 // MARK: Home
 
+/// Shown while only a selection is shared: EvictLib works on it and offers to widen it.
+struct LimitedAccessCard: View {
+    let count: Int
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Label {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Limited Access").font(.headline)
+                    Text(detail).font(.subheadline).foregroundStyle(.secondary)
+                }
+            } icon: {
+                Image(systemName: "photo.badge.exclamationmark").foregroundStyle(.orange)
+            }
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+            layout {
+                Button("Allow Full Access") { UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) }
+                    .buttonStyle(.borderedProminent)
+                Button("Select More", action: presentPicker).buttonStyle(.bordered)
+            }
+            .font(.subheadline.weight(.semibold))
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 20, style: .continuous))
+    }
+
+    private var detail: String {
+        switch count {
+        case 0: "Select the photos and videos to sort, or allow access to the whole library."
+        case 1: "EvictLib only sees the item you selected."
+        default: "EvictLib only sees the \(count) items you selected."
+        }
+    }
+
+    private func presentPicker() {
+        let window = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
+        guard var top = window?.rootViewController else { return }
+        while let next = top.presentedViewController { top = next }
+        PHPhotoLibrary.shared().presentLimitedLibraryPicker(from: top)
+    }
+}
+
 /// Heavy Wall: your heaviest items are the home; the totals float on glass over them.
 struct HomeView: View {
     @Environment(Library.self) private var library
     @State private var showHistory = false
+    @State private var showReminders = false
 
     var body: some View {
         let items = library.items
@@ -132,6 +189,9 @@ struct HomeView: View {
                     .glassBackground(RoundedRectangle(cornerRadius: 24, style: .continuous))
                     .padding(.horizontal, 16)
                     .padding(.top, heaviest.isEmpty ? 16 : -Mosaic.overlap)    // the glass always sits over photos
+                if library.isLimited {
+                    LimitedAccessCard(count: items.count).padding(.horizontal, 16).padding(.top, 24)
+                }
                 recommendations
                     .padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 32)
             }
@@ -143,11 +203,13 @@ struct HomeView: View {
         .toolbarBackground(.hidden, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1) }   // the wall replaces the title
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button("Reminders", systemImage: "bell") { showReminders = true }
                 Button("History", systemImage: "clock.arrow.circlepath") { showHistory = true }
             }
         }
         .sheet(isPresented: $showHistory) { NavigationStack { HistoryView() } }
+        .sheet(isPresented: $showReminders) { RemindersForm() }
         .refreshable { await library.scan() }
     }
 

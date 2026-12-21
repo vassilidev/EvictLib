@@ -1,0 +1,609 @@
+import SwiftUI
+import Photos
+
+// MARK: Play tab
+
+/// Short games that sort the library a few photos at a time.
+struct GamesView: View {
+    @Environment(Library.self) private var library
+    @AppStorage(Games.dailyCountKey) private var dailyCount = Games.defaultDailyCount
+    @AppStorage(DailyReminder.enabledKey) private var reminder = false
+    @AppStorage(DailyReminder.timeKey) private var reminderTime = DailyReminder.defaultTime
+    @State private var memories: [Memory] = []
+    @State private var week = false
+    @State private var notificationsOff = false
+
+    var body: some View {
+        let games = Games.shared
+        List {
+            Section {
+                NavigationLink(value: Game.daily) { dailyRow(games) }
+                Picker("Photos per Day", selection: $dailyCount) {
+                    ForEach([5, 10, 20, 30], id: \.self) { Text("\($0)").tag($0) }
+                }
+                Toggle("Daily Reminder", isOn: $reminder)
+                if reminder {
+                    DatePicker("Time", selection: reminderDate, displayedComponents: .hourAndMinute)
+                }
+            } footer: {
+                Text(notificationsOff ? "Notifications are off for EvictLib. Turn them on in Settings › Notifications."
+                     : "A new random pick every day. Sort it all to keep your streak.")
+            }
+            Section("Memories") {
+                let open = memories.filter { !library.isSorted($0.id) }
+                NavigationLink(value: Game.onThisDay) {
+                    GameRow(title: week ? "This Week, Years Ago" : "On This Day", detail: memoriesDetail(open),
+                            icon: "calendar.badge.clock", color: .pink)
+                }
+                .disabled(open.isEmpty)
+            }
+            Section("Challenges") {
+                NavigationLink(value: Game.sprint) {
+                    GameRow(title: "60-Second Sprint",
+                            detail: games.sprintBest > 0 ? "Best: \(games.sprintBest.fileSize)" : "Free as much as you can in a minute",
+                            icon: "stopwatch.fill", color: .red)
+                }
+                NavigationLink(value: Game.duel) {
+                    GameRow(title: "This or That", detail: duelDetail, icon: "rectangle.split.1x2.fill", color: .indigo)
+                }
+            }
+        }
+        .navigationTitle("Play")
+        .navigationDestination(for: Game.self) { GameView(game: $0) }
+        .task(id: "\(library.items.count) \(Calendar.current.startOfDay(for: .now))") {
+            let items = library.items
+            (memories, week) = await Task.detached { Decks.onThisDay(items, today: .now) }.value
+        }
+        .onAppear { games.checkDaily(library) }
+        .onChange(of: reminder) { Task { await updateReminder() } }
+        .onChange(of: reminderTime) { Task { await DailyReminder.reschedule() } }
+        .onChange(of: dailyCount) { Task { await DailyReminder.reschedule() } }
+    }
+
+    private func dailyRow(_ games: Games) -> some View {
+        let deck = games.todayDeck(library)
+        let total = deck?.count ?? dailyCount
+        let sorted = deck?.filter(library.isSorted).count ?? 0
+        let detail = if deck == nil { "\(dailyCount) random photos are waiting" }
+            else if sorted == total { "Done for today" }
+            else { "\(sorted) of \(total) sorted" }
+        return GameRow(title: "Daily \(total)", detail: detail, icon: "die.face.5.fill", color: .orange,
+                       progress: deck == nil || sorted == total ? nil : Double(sorted) / Double(max(total, 1))) {
+            if games.streak > 0 {
+                Label("\(games.streak)", systemImage: "flame.fill")
+                    .font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(.orange)
+                    .accessibilityLabel("\(games.streak)-day streak")
+            }
+        }
+    }
+
+    private func memoriesDetail(_ open: [Memory]) -> String {
+        let day = Date.now.formatted(.dateTime.month(.wide).day())
+        guard !memories.isEmpty else { return "Nothing from \(day) in past years" }
+        guard !open.isEmpty else { return "All sorted for today" }
+        let year = Calendar.current.component(.year, from: .now)
+        let years = open.map { year - $0.yearsAgo }
+        let range = years.min() == years.max() ? "from \(years[0])" : "from \(years.min()!) to \(years.max()!)"
+        return "\(open.count) \(open.count == 1 ? "photo" : "photos") \(range)"
+    }
+
+    private var duelDetail: String {
+        guard let similar = library.similar else {
+            return "Finding look-alikes… \((library.analysis ?? 0).formatted(.percent.precision(.fractionLength(0))))"
+        }
+        let groups = Decks.duels(similar, open: { library.byID[$0].map(library.needsSorting) ?? false }, size: { _ in 0 }).count
+        return groups == 0 ? "No look-alikes left" : "\(groups) \(groups == 1 ? "group" : "groups") of look-alikes"
+    }
+
+    private var reminderDate: Binding<Date> {
+        Binding {
+            Calendar.current.date(bySettingHour: reminderTime / 60, minute: reminderTime % 60, second: 0, of: .now) ?? .now
+        } set: {
+            let c = Calendar.current.dateComponents([.hour, .minute], from: $0)
+            reminderTime = (c.hour ?? 0) * 60 + (c.minute ?? 0)
+        }
+    }
+
+    private func updateReminder() async {
+        if reminder, !(await DailyReminder.authorize()) {
+            notificationsOff = true
+            reminder = false
+            return
+        }
+        if reminder { notificationsOff = false }
+        await DailyReminder.reschedule()
+    }
+}
+
+/// Settings-style row: tinted icon tile, title over a one-line description.
+struct GameRow<Trailing: View>: View {
+    let title: String
+    let detail: String
+    let icon: String
+    let color: Color
+    var progress: Double?
+    @ViewBuilder var trailing: Trailing
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: icon)
+                .font(.body.weight(.semibold)).foregroundStyle(.white)
+                .frame(width: 32, height: 32)
+                .background(color.gradient, in: .rect(cornerRadius: 8, style: .continuous))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                Text(detail).font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
+                if let progress {
+                    ProgressView(value: progress).tint(color).padding(.top, 3)
+                }
+            }
+            Spacer(minLength: 8)
+            trailing
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+extension GameRow where Trailing == EmptyView {
+    init(title: String, detail: String, icon: String, color: Color) {
+        self.init(title: title, detail: detail, icon: icon, color: color) { EmptyView() }
+    }
+}
+
+// MARK: Game screens
+
+/// A game takes the whole screen; horizontal swipes belong to the game, so there is no back swipe.
+struct GameView: View {
+    let game: Game
+
+    var body: some View {
+        Group {
+            if game == .duel { DuelGame() } else { DeckGame(game: game) }
+        }
+        .environment(\.colorScheme, .dark)
+        .toolbar(.hidden, for: .navigationBar)
+        .toolbar(.hidden, for: .tabBar)
+    }
+}
+
+/// Close button and a glass strip with the game's name, context and progress, above the swipe HUD.
+struct GameBar<Trailing: View>: View {
+    let title: String
+    var subtitle: String?
+    @ViewBuilder var trailing: Trailing
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Button { dismiss() } label: {
+                Image(systemName: "xmark").font(.body.weight(.semibold)).frame(width: 48, height: 48)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(PressStyle())
+            .glassBackground(Circle(), interactive: true)
+            .accessibilityLabel("Close")
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title).font(.headline).lineLimit(1)
+                    if let subtitle {
+                        Text(subtitle).font(.footnote).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 8)
+                trailing.font(.headline).monospacedDigit()
+            }
+            .padding(.horizontal, 18).padding(.vertical, 6)
+            .frame(minHeight: 48)
+            .glassBackground(Capsule())
+            .accessibilityElement(children: .combine)
+        }
+        .padding(.horizontal, 16).padding(.top, 4)
+    }
+}
+
+/// End of a game: what happened, one button to delete what it marked, and the way back.
+struct GameOver: View {
+    let icon: String
+    let color: Color
+    let title: String
+    let message: String
+    var marked: [String] = []
+    var again: (() -> Void)?
+    @Environment(\.dismiss) private var dismiss
+    @State private var shown = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Spacer()
+            VStack(spacing: 14) {
+                Image(systemName: icon)
+                    .font(.system(size: 60, weight: .semibold)).foregroundStyle(color)
+                    .symbolEffect(.bounce, value: shown)
+                    .accessibilityHidden(true)
+                Text(title).font(.largeTitle.bold())
+                Text(message).foregroundStyle(.secondary).monospacedDigit()
+            }
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 32)
+            Spacer()
+            VStack(spacing: 6) {
+                if !marked.isEmpty {
+                    ActionBar(verb: "Delete", actions: actions(Set(marked), .delete))
+                }
+                if let again { TextButton(title: "Play Again", action: again) }
+                TextButton(title: "Done") { dismiss() }
+            }
+            .padding(.bottom, 8)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.black.ignoresSafeArea())
+        .onAppear { shown = true }
+    }
+}
+
+// MARK: Swipe games (daily pick, on this day, sprint)
+
+struct DeckGame: View {
+    let game: Game
+    @Environment(Library.self) private var library
+    @State private var deck: [String]?              // nil until drawn; the sprint plays the whole library
+    @State private var yearsAgo: [String: Int] = [:]
+    @State private var week = false
+    @State private var markedBefore: Set<String> = []
+    @State private var start: Date?
+    @State private var score: Int64?                // set when the sprint's time is up
+    @State private var record = false
+
+    var body: some View {
+        let open = deck?.filter { !library.isSorted($0) } ?? []
+        let over = game == .sprint ? score != nil : deck != nil && open.isEmpty
+        ZStack {
+            Color.black.ignoresSafeArea()
+            if over {
+                // The swipe view goes away with its players, so no video keeps playing under the result.
+                if let score { sprintOver(score).transition(.opacity) }
+                else if let deck { deckOver(deck).transition(.opacity) }
+            } else if game == .sprint || deck != nil {
+                SwipeView(deck: game == .sprint ? nil : deck)
+                    .safeAreaInset(edge: .top) { bar(open) }
+                if game == .sprint && start == nil { intro.transition(.opacity) }
+            } else {
+                ProgressView().tint(.white)
+            }
+        }
+        .animation(.easeOut(duration: 0.25), value: score)
+        .animation(.easeOut(duration: 0.25), value: start)
+        .task(id: library.items.isEmpty) { await prepare() }
+        .task(id: start) { await runClock() }
+        .onChange(of: open.count) { if game == .daily { Games.shared.checkDaily(library) } }
+    }
+
+    private func prepare() async {
+        guard deck == nil, !library.items.isEmpty else { return }
+        switch game {
+        case .daily:
+            deck = Games.shared.prepareDaily(library)
+            Games.shared.checkDaily(library)
+        case .onThisDay:
+            let items = library.items
+            let (memories, week) = await Task.detached { Decks.onThisDay(items, today: .now) }.value
+            let open = memories.filter { !library.isSorted($0.id) }
+            yearsAgo = Dictionary(uniqueKeysWithValues: open.map { ($0.id, $0.yearsAgo) })
+            self.week = week
+            deck = open.map(\.id)
+        case .sprint, .duel:
+            break
+        }
+    }
+
+    // MARK: Bar
+
+    @ViewBuilder private func bar(_ open: [String]) -> some View {
+        if game == .sprint {
+            let found = sprintFound.totalSize
+            GameBar(title: "60-Second Sprint", subtitle: found > 0 ? "\(found.fileSize) found" : "Swipe left to delete") {
+                if let start {
+                    Text(timerInterval: start...start.addingTimeInterval(Games.sprintLength), countsDown: true)
+                } else {
+                    Text(Duration.seconds(Games.sprintLength).formatted(.time(pattern: .minuteSecond)))
+                }
+            }
+        } else {
+            let total = deck?.count ?? 0
+            GameBar(title: title(total), subtitle: open.first.flatMap(context)) {
+                Text("\(min(total - open.count + 1, total))/\(total)")
+                    .accessibilityLabel("\(total - open.count) of \(total) sorted")
+            }
+        }
+    }
+
+    private func title(_ total: Int) -> String {
+        switch game {
+        case .onThisDay: week ? "This Week, Years Ago" : "On This Day"
+        default: "Daily \(total)"
+        }
+    }
+
+    /// When the photo on screen was taken, the way the game frames it.
+    private func context(_ id: String) -> String? {
+        guard let date = library.byID[id]?.date else { return nil }
+        let year = date.formatted(.dateTime.year())
+        if game == .onThisDay, let k = yearsAgo[id] {
+            return "\(k == 1 ? "1 Year Ago" : "\(k) Years Ago") · \(week ? date.formatted(.dateTime.month(.abbreviated).day().year()) : year)"
+        }
+        return "Taken \(date.formatted(.dateTime.month(.wide))) \(year)"
+    }
+
+    // MARK: Ends
+
+    @ViewBuilder private func deckOver(_ deck: [String]) -> some View {
+        let marked = deck.filter(library.marked.contains)
+        if game == .daily {
+            let streak = Games.shared.streak
+            GameOver(icon: "flame.fill", color: .orange,
+                     title: deck.isEmpty ? "Nothing to Sort" : "Done for Today",
+                     message: deck.isEmpty ? "Every photo is already sorted."
+                        : streak > 1 ? "\(streak)-day streak. A new pick is waiting tomorrow."
+                        : "Your streak starts today. A new pick is waiting tomorrow.",
+                     marked: marked)
+        } else {
+            GameOver(icon: "calendar.badge.checkmark", color: .pink, title: "All Caught Up",
+                     message: "Nothing left from this day in past years. Tomorrow brings another one.",
+                     marked: marked)
+        }
+    }
+
+    // MARK: Sprint
+
+    private var sprintFound: [Item] {
+        library.marked.subtracting(markedBefore).compactMap { library.byID[$0] }.sorted { $0.size > $1.size }
+    }
+
+    private var intro: some View {
+        VStack(spacing: 14) {
+            Spacer()
+            Image(systemName: "stopwatch.fill").font(.system(size: 60, weight: .semibold)).foregroundStyle(.red)
+                .accessibilityHidden(true)
+            Text("60-Second Sprint").font(.largeTitle.bold())
+            Text("Your largest items, one after another. Swipe left on everything you don't need. How much can you free in a minute?")
+                .foregroundStyle(.secondary)
+            if Games.shared.sprintBest > 0 {
+                Text("Best: \(Games.shared.sprintBest.fileSize)").font(.headline).monospacedDigit().padding(.top, 4)
+            }
+            Spacer()
+            Button {
+                markedBefore = library.marked
+                start = .now
+            } label: {
+                Text("Start").font(.headline).foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 56)
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(PressStyle())
+            .glassBackground(Capsule(), tint: .red.opacity(0.85), interactive: true)
+            .padding(.horizontal, 20)
+            NotNowButton()
+        }
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, 12).padding(.bottom, 8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(.ultraThinMaterial)       // the first item waits, blurred, behind
+    }
+
+    private func runClock() async {
+        guard let start else { return }
+        try? await Task.sleep(for: .seconds(max(0, start.addingTimeInterval(Games.sprintLength).timeIntervalSinceNow)))
+        guard !Task.isCancelled else { return }
+        let found = sprintFound.totalSize
+        record = Games.shared.recordSprint(found)
+        score = found
+    }
+
+    private func sprintOver(_ score: Int64) -> some View {
+        let best = Games.shared.sprintBest
+        return GameOver(icon: "stopwatch.fill", color: .red, title: record ? "New Record" : "Time's Up",
+                        message: score == 0 ? "Nothing marked this time. Swipe left on what you don't need."
+                            : record ? "\(score.fileSize) found in 60 seconds."
+                            : "\(score.fileSize) found. Your best is \(best.fileSize).",
+                        marked: sprintFound.map(\.id)) {
+            self.score = nil
+            record = false
+            start = nil
+        }
+    }
+}
+
+private struct NotNowButton: View {
+    @Environment(\.dismiss) private var dismiss
+    var body: some View { TextButton(title: "Not Now") { dismiss() } }
+}
+
+/// A plain text button whose whole row is tappable.
+private struct TextButton: View {
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title).font(.headline).frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+        }
+        .padding(.horizontal, 20)
+    }
+}
+
+// MARK: This or That
+
+/// Two look-alikes, one above the other: tap the one to keep, the other is marked for deletion.
+/// The winner stays on top and meets the next photo of its group.
+struct DuelGame: View {
+    @Environment(Library.self) private var library
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var duel: Duel?
+    @State private var steps: [Step] = []
+    @State private var chosen: String?
+    @State private var haptic = 0
+    @State private var preloader = SwipePreloader()
+
+    private struct Step {
+        let before: Duel
+        let marked: String?
+        let kept: [String]
+    }
+
+    var body: some View {
+        let pair = duel?.pair
+        ZStack {
+            Color.black.ignoresSafeArea()
+            if let pair {
+                VStack(spacing: 2) {
+                    side(pair.champion, against: pair.challenger, top: true)
+                    side(pair.challenger, against: pair.champion, top: false)
+                }
+            } else if duel != nil {
+                over
+            } else {
+                ProgressView("Finding look-alikes… \(Int((library.analysis ?? 0) * 100))%", value: library.analysis ?? 0)
+                    .tint(.white).padding(40)
+            }
+        }
+        .safeAreaInset(edge: .top) { if duel == nil || pair != nil { bar } }
+        .safeAreaInset(edge: .bottom) { if pair != nil { controls } }
+        .sensoryFeedback(.impact(weight: .medium), trigger: haptic)
+        .task(id: library.similar == nil) { prepare() }
+        .task(id: pair.map { [$0.champion, $0.challenger] }) {
+            let ids = (pair.map { [$0.champion, $0.challenger] } ?? []) + (duel?.upcoming ?? [])
+            preloader.prepare(ids.compactMap { library.assets[$0] }.filter { $0.mediaType == .image })
+        }
+        .onDisappear { preloader.prepare([]) }
+    }
+
+    private func prepare() {
+        guard duel == nil, let similar = library.similar else { return }
+        duel = Duel(Decks.duels(similar, open: { library.byID[$0].map(library.needsSorting) ?? false },
+                                size: { library.byID[$0]?.size ?? 0 }))
+    }
+
+    private var markedHere: [String] { steps.compactMap(\.marked).filter(library.marked.contains) }
+
+    private var bar: some View {
+        let freed = markedHere.compactMap { library.byID[$0] }.totalSize
+        return GameBar(title: "This or That", subtitle: freed > 0 ? "\(freed.fileSize) to free" : "Tap the one to keep") {
+            if let duel, !duel.groups.isEmpty {
+                Text("\(min(duel.group + 1, duel.groups.count))/\(duel.groups.count)")
+                    .accessibilityLabel("Group \(duel.group + 1) of \(duel.groups.count)")
+            }
+        }
+    }
+
+    private func side(_ id: String, against other: String, top: Bool) -> some View {
+        let size = library.byID[id]?.size ?? 0
+        return FullBleed(asset: library.assets[id])
+            .id(id)
+            .overlay { if chosen == other { Color.black.opacity(0.55) } }
+            .overlay {
+                if let chosen {
+                    Image(systemName: chosen == id ? "checkmark.circle.fill" : "trash.circle.fill")
+                        .font(.system(size: 64))
+                        .foregroundStyle(.white, chosen == id ? Color.green : Color.red)
+                        .transition(.scale(scale: 0.6).combined(with: .opacity))
+                }
+            }
+            // Facts sit by the dividing line, away from the bars.
+            .overlay(alignment: top ? .bottomLeading : .topLeading) {
+                Text(size.fileSize)
+                    .font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(.white)
+                    .padding(.horizontal, 8).padding(.vertical, 4)
+                    .background(.black.opacity(0.5), in: .capsule)
+                    .padding(10)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture { pick(id) }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(top ? "Top" : "Bottom") photo, \(size.fileSize)")
+            .accessibilityHint("Keeps this one and deletes the other")
+            .accessibilityAddTraits(.isButton)
+    }
+
+    private var controls: some View {
+        HStack(spacing: 6) {
+            Button { undo() } label: {
+                Image(systemName: "arrow.uturn.backward").font(.title2.weight(.semibold)).frame(width: 66, height: 56)
+                    .contentShape(Capsule())
+            }
+            .disabled(steps.isEmpty)
+            .accessibilityLabel("Undo")
+            Button { keepBoth() } label: {
+                Text("Keep Both").font(.headline).frame(minWidth: 110, minHeight: 56).contentShape(Capsule())
+            }
+            Button { skip() } label: {
+                Text("Skip").font(.headline).frame(minWidth: 80, minHeight: 56).contentShape(Capsule())
+            }
+        }
+        .buttonStyle(PressStyle())
+        .foregroundStyle(.primary)
+        .padding(6)
+        .glassBackground(Capsule(), interactive: true)
+        .padding(.bottom, 14)
+        .disabled(chosen != nil)
+    }
+
+    @ViewBuilder private var over: some View {
+        let marked = markedHere
+        if steps.isEmpty {
+            GameOver(icon: "square.on.square", color: .indigo, title: "No Look-Alikes",
+                     message: "Nothing left to compare. Similar photos show up here as soon as they're found.")
+        } else {
+            GameOver(icon: "checkmark.seal.fill", color: .indigo, title: "All Compared",
+                     message: marked.isEmpty ? "You kept everything."
+                        : "\(marked.count) \(marked.count == 1 ? "photo" : "photos") to delete, \(marked.compactMap { library.byID[$0] }.totalSize.fileSize).",
+                     marked: marked)
+        }
+    }
+
+    // MARK: Moves
+
+    /// Shows the verdict for a moment, then the next challenger comes in.
+    private func pick(_ id: String) {
+        guard chosen == nil, let before = duel else { return }
+        haptic += 1
+        withAnimation(.snappy(duration: 0.2)) { chosen = id }
+        Task {
+            try? await Task.sleep(for: .milliseconds(reduceMotion ? 150 : 380))
+            var next = before
+            let loser = next.keep(id)
+            // The group is over: its last winner is a keeper.
+            apply(Step(before: before, marked: loser, kept: next.group != before.group ? [id] : []), next)
+        }
+    }
+
+    private func keepBoth() {
+        guard let before = duel, let pair = before.pair else { return }
+        var next = before
+        next.keepBoth()
+        apply(Step(before: before, marked: nil,
+                   kept: [pair.challenger] + (next.group != before.group ? [pair.champion] : [])), next)
+    }
+
+    private func skip() {
+        guard let before = duel else { return }
+        var next = before
+        next.skipGroup()
+        apply(Step(before: before, marked: nil, kept: []), next)
+    }
+
+    private func apply(_ step: Step, _ next: Duel) {
+        if let m = step.marked { library.marked.insert(m) }
+        library.kept.formUnion(step.kept)
+        steps.append(step)
+        withAnimation(.easeOut(duration: 0.2)) {
+            duel = next
+            chosen = nil
+        }
+    }
+
+    private func undo() {
+        guard let step = steps.popLast() else { return }
+        if let m = step.marked { library.marked.remove(m) }
+        library.kept.subtract(step.kept)
+        withAnimation(.easeOut(duration: 0.2)) { duel = step.before }
+    }
+}

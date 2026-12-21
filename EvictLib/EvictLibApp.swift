@@ -1,5 +1,6 @@
 import SwiftUI
 import Photos
+import UserNotifications
 
 @main
 struct EvictLibApp: App {
@@ -7,28 +8,47 @@ struct EvictLibApp: App {
     @State private var library = Library.shared
     @Environment(\.scenePhase) private var phase
 
+    init() {
+        UserDefaults.standard.register(defaults: Reminders.defaults)
+        UNUserNotificationCenter.current().delegate = NotificationRouter.shared     // before launch ends: cold starts too
+    }
+
     var body: some Scene {
         WindowGroup {
             Group {
                 switch status {
-                case .authorized:
+                case .authorized, .limited:
                     RootView().environment(library)
                 case .notDetermined:
                     ProgressView().task { status = await PHPhotoLibrary.requestAuthorization(for: .readWrite) }
-                default:    // .limited, .denied, .restricted
+                default:    // .denied, .restricted
                     ContentUnavailableView {
-                        Label("Full Access Required", systemImage: "photo.badge.exclamationmark")
+                        Label("Photo Access Needed", systemImage: "photo.badge.exclamationmark")
                     } description: {
-                        Text("EvictLib needs to see your whole library to measure sizes and never delete blindly.\nSettings › EvictLib › Photos › Full Access.")
+                        Text("EvictLib needs your photos to find what takes up space. Everything stays on this iPhone.\nSettings › EvictLib › Photos.")
                     } actions: {
                         Button("Open Settings") { UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) }
                     }
                 }
             }
-            .onChange(of: phase) {
-                if phase == .active { status = PHPhotoLibrary.authorizationStatus(for: .readWrite) }
-                else { library.persist() }
+            .onChange(of: status) { old, new in
+                // Same view for limited and full access, so a change of scope needs its own rescan.
+                if old == .limited || new == .limited { Task { await library.scan() } }
+            }
+            .onChange(of: phase, initial: true) {
+                switch phase {
+                case .active:
+                    status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+                    Reminders.visitStarted()
+                    Task { await DailyReminder.reschedule() }
+                case .background:
+                    library.persist()
+                    Task { await Reminders.visitEnded(pitch: library.reminderPitch) }
+                default:
+                    library.persist()
+                }
             }
         }
+        .backgroundTask(.appRefresh(Reminders.refreshID)) { await Reminders.checkNewItems() }
     }
 }

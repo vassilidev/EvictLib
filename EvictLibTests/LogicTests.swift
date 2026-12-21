@@ -14,6 +14,10 @@ import Testing
     resize.photoMaxSide = 2000
     #expect(resize.gain(heic) == 1_500_000)
     #expect(c.gain(Item(id: "live", kind: .live, size: 5_000_000, uti: "public.jpeg")) == 0)
+    // Spatial, Cinematic and animated items would lose a view, the focus track or frames.
+    #expect(c.gain(Item(id: "cinematic", kind: .video, size: 400_000_000, duration: 60, layered: true)) == 0)
+    #expect(resize.gain(Item(id: "spatial", kind: .photo, size: 2_000_000, uti: "public.heic",
+                             width: 4000, height: 3000, layered: true)) == 0)
 }
 
 @Test func burstsKeepPicksAndFavorites() {

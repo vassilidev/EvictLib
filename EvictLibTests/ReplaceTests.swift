@@ -73,6 +73,10 @@ struct ReplaceTests {
         PHAssetCollection.fetchAssetCollectionsContaining(created, with: .album, options: nil)
             .enumerateObjects { a, _, _ in titles.append(a.localizedTitle ?? "") }
         #expect(titles.contains("EvictLib Tests"))
+        if #available(iOS 27, *) {
+            #expect(created.extendedMetadata.caption == "Sunset")
+            #expect(created.rating == .four)
+        }
     }
 
     private func makeAsset(_ file: URL, _ type: PHAssetResourceType) async throws -> PHAsset {
@@ -87,6 +91,10 @@ struct ReplaceTests {
             req.creationDate = date
             req.location = place
             req.isFavorite = true
+            if #available(iOS 27, *) {
+                req.caption = "Sunset"
+                req.rating = .four
+            }
             let ph = req.placeholderForCreatedAsset!
             id.value = ph.localIdentifier
             let change = album.flatMap { PHAssetCollectionChangeRequest(for: $0) }

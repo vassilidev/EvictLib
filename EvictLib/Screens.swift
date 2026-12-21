@@ -1,6 +1,7 @@
 import SwiftUI
 import Photos
 import AVFoundation
+import UserNotifications
 
 // MARK: Live Photos to stills
 
@@ -355,6 +356,8 @@ struct GlassGroup<Content: View>: View {
 
 /// The photo owns the screen; size, facts and controls float on glass. Largest items first.
 struct SwipeView: View {
+    /// A game's items, in play order; nil plays the whole library, largest first.
+    var deck: [String]? = nil
     private enum Choice { case delete, keep, favorite }
     @Environment(Library.self) private var library
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -371,9 +374,8 @@ struct SwipeView: View {
     private let threshold: CGFloat = 110
 
     var body: some View {
-        let window = Array(library.items.lazy
-            .filter { !library.marked.contains($0.id) && !library.kept.contains($0.id) && !$0.isProtected }
-            .prefix(3))
+        let window = deck.map { ids in Array(ids.lazy.compactMap { library.byID[$0] }.filter(library.needsSorting).prefix(3)) }
+            ?? Array(library.items.lazy.filter(library.needsSorting).prefix(3))
         let next = window.first
         let marked = library.items.filter { library.marked.contains($0.id) }
         ZStack {
@@ -823,7 +825,7 @@ struct HistoryView: View {
     var body: some View {
         List {
             Section {
-                Label("Deleted items stay in Recently Deleted for 30 days. Empty that album in Photos to free iCloud space now.",
+                Label("Deleted items stay in Recently Deleted for 30 days. Empty that album in Photos to free the space now.",
                       systemImage: "info.circle")
                 Button("Open Photos", systemImage: "photo.on.rectangle") { openURL(photosURL) }
             }
@@ -839,5 +841,72 @@ struct HistoryView: View {
         .navigationTitle("History")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { Button("Done") { dismiss() } }
+    }
+}
+
+// MARK: Reminders
+
+struct RemindersForm: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+    @AppStorage(Reminders.Key.every) private var every = 7
+    @AppStorage(Reminders.Key.time) private var time = 10 * 60
+    @AppStorage(Reminders.Key.newItems) private var newItems = 100
+    @State private var status: UNAuthorizationStatus?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if status == .denied {
+                    Section {
+                        Button("Open Settings", systemImage: "gear") {
+                            openURL(URL(string: UIApplication.openNotificationSettingsURLString)!)
+                        }
+                    } footer: {
+                        Text("Notifications are turned off for EvictLib.")
+                    }
+                }
+                Section {
+                    Picker("Remind Me", selection: $every) {
+                        Text("Never").tag(0)
+                        Text("Every Day").tag(1)
+                        Text("Every Week").tag(7)
+                        Text("Every 2 Weeks").tag(14)
+                        Text("Every Month").tag(30)
+                    }
+                    if every > 0 {
+                        DatePicker("Time", selection: clock, displayedComponents: .hourAndMinute)
+                    }
+                } footer: {
+                    Text("Counted from your last visit, so a week you already cleaned is never interrupted.")
+                }
+                Section {
+                    Picker("Notify After", selection: $newItems) {
+                        Text("Never").tag(0)
+                        ForEach([50, 100, 250, 500], id: \.self) { Text("\($0) New Items").tag($0) }
+                    }
+                } header: {
+                    Text("New Photos")
+                } footer: {
+                    Text(UIApplication.shared.backgroundRefreshStatus == .available
+                         ? "Lets you know when many photos and videos arrived since your last visit. iOS chooses when to check."
+                         : "Turn on Background App Refresh for EvictLib in Settings so it can check for new photos.")
+                }
+            }
+            .navigationTitle("Reminders")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { Button("Done") { dismiss() } }
+            .task(id: every > 0 || newItems > 0) { status = await Reminders.authorize() }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private var clock: Binding<Date> {
+        Binding {
+            Calendar.current.date(bySettingHour: time / 60, minute: time % 60, second: 0, of: .now) ?? .now
+        } set: {
+            let c = Calendar.current.dateComponents([.hour, .minute], from: $0)
+            time = (c.hour ?? 0) * 60 + (c.minute ?? 0)
+        }
     }
 }

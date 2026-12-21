@@ -19,6 +19,8 @@ Made by **Vassili JOFFROY** ([@vassilidev](https://github.com/vassilidev)).
 - **Compress**: makes heavy videos and photos smaller, keeping date, location and albums.
 - **Live Photos to stills**: keeps the photo, drops the video part.
 - **Swipe**: left to delete, right to keep, up to favorite.
+- **Play**: short sorting games. *Daily 10* (ten random photos a day, a streak, an optional reminder), *On This Day* (photos from this date one, two, three years ago), *60-Second Sprint* (free as much as you can in a minute) and *This or That* (two look-alikes: tap the one you keep).
+- **Reminders**: a nudge every week (or day, two weeks, month) counted from your last visit, and a heads-up when many new photos arrive. Set them with the bell on the home screen.
 
 Nothing is deleted without the iPhone asking you first, and deleted items stay 30 days in *Recently Deleted*.
 

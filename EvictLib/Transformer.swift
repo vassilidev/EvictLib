@@ -16,13 +16,14 @@ final class Unchecked<T>: @unchecked Sendable {
 /// and only then delete the original, inside the basket's batched delete.
 enum Transformer {
     enum Failure: LocalizedError {
-        case noResource, noGain, verify, export(String)
+        case noResource, noGain, verify, export(String), incomplete([String])
         var errorDescription: String? {
             switch self {
             case .noResource: "resource not found"
             case .noGain: "no savings"
             case .verify: "new item failed verification"
             case .export(let m): "export: \(m)"
+            case .incomplete(let lost): "kept as is, the new version would lose \(lost.joined(separator: ", "))"
             }
         }
     }
@@ -44,9 +45,11 @@ enum Transformer {
         let name: String
         let bytes: Int64
         let albums: [PHAssetCollection]
+        var caption: String? = nil
+        var rating = 0
     }
 
-    /// Creates the replacement (date, location, favorite, hidden, albums, EXIF), verifies it, returns its id and size.
+    /// Creates the replacement (date, location, favorite, hidden, albums, caption, rating, file metadata), verifies it, returns its id and size.
     static func replace(_ asset: PHAsset, _ action: Action, requireGain: Bool = true) async throws -> (id: String, size: Int64) {
         let p = try await prepare(asset, action, requireGain: requireGain)
         guard let created = try await create([p])[asset.localIdentifier] else { throw Failure.verify }
@@ -76,7 +79,12 @@ enum Transformer {
         var albums: [PHAssetCollection] = []
         PHAssetCollection.fetchAssetCollectionsContaining(asset, with: .album, options: nil)
             .enumerateObjects { album, _, _ in if album.canPerform(.addContent) { albums.append(album) } }
-        return Prepared(original: asset, file: file, type: type, name: name, bytes: fileBytes, albums: albums)
+        var p = Prepared(original: asset, file: file, type: type, name: name, bytes: fileBytes, albums: albums)
+        if #available(iOS 27, *) {
+            p.caption = asset.extendedMetadata.caption
+            p.rating = asset.rating.rawValue
+        }
+        return p
     }
 
     /// Adds a batch of replacements in one library transaction: original id → new id and size.
@@ -95,6 +103,10 @@ enum Transformer {
                 req.location = p.original.location
                 req.isFavorite = p.original.isFavorite
                 req.isHidden = p.original.isHidden
+                if #available(iOS 27, *) {
+                    if let caption = p.caption, !caption.isEmpty { req.caption = caption }
+                    if let rating = PHAsset.Rating(rawValue: p.rating), rating != .unset { req.rating = rating }
+                }
                 guard let ph = req.placeholderForCreatedAsset else { continue }
                 created.value[p.original.localIdentifier] = ph.localIdentifier
                 for album in p.albums { byAlbum[album.localIdentifier, default: (album, [])].items.append(ph) }
@@ -144,37 +156,81 @@ enum Transformer {
 
     // MARK: Photos → HEIC (JPEG, PNG, ProRAW/DNG)
 
+    static var gainMaps: [CFString] {
+        if #available(iOS 18, *) { [kCGImageAuxiliaryDataTypeHDRGainMap, kCGImageAuxiliaryDataTypeISOGainMap] }
+        else { [kCGImageAuxiliaryDataTypeHDRGainMap] }
+    }
+
+    /// Depth and Portrait mattes: kept so Portrait photos stay editable. Gain maps are handled by the encoder.
+    static let auxiliaryData = [kCGImageAuxiliaryDataTypeDepth, kCGImageAuxiliaryDataTypeDisparity,
+                                kCGImageAuxiliaryDataTypePortraitEffectsMatte,
+                                kCGImageAuxiliaryDataTypeSemanticSegmentationSkinMatte,
+                                kCGImageAuxiliaryDataTypeSemanticSegmentationHairMatte,
+                                kCGImageAuxiliaryDataTypeSemanticSegmentationTeethMatte,
+                                kCGImageAuxiliaryDataTypeSemanticSegmentationGlassesMatte,
+                                kCGImageAuxiliaryDataTypeSemanticSegmentationSkyMatte]
+
     static func heic(_ src: URL, maxSide: Int?) throws -> URL {
         guard let source = CGImageSourceCreateWithURL(src as CFURL, nil) else { throw Failure.noResource }
-        var props = (CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]) ?? [:]
-        let image: CGImage?
-        if let t = CGImageSourceGetType(source) as String?, UTType(t)?.conforms(to: .rawImage) == true,
-           let raw = CIRAWFilter(imageURL: src) {
-            if let maxSide, let size = raw.outputImage?.extent.size {
-                raw.scaleFactor = Float(min(1, CGFloat(maxSide) / max(size.width, size.height)))
-            }
-            image = raw.outputImage.flatMap { CIContext().createCGImage($0, from: $0.extent) }
-            props[kCGImagePropertyOrientation] = 1      // RAW render is already upright
-        } else if let maxSide {
-            image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
-                kCGImageSourceCreateThumbnailFromImageAlways: true,
-                kCGImageSourceThumbnailMaxPixelSize: maxSide,
-                kCGImageSourceCreateThumbnailWithTransform: true,
-            ] as CFDictionary)
-            props[kCGImagePropertyOrientation] = 1
-        } else {
-            image = CGImageSourceCreateImageAtIndex(source, 0, nil)
-        }
-        guard let image else { throw Failure.noResource }
-
         let dst = URL.temporaryDirectory.appending(path: UUID().uuidString + ".heic")
         guard let dest = CGImageDestinationCreateWithURL(dst as CFURL, UTType.heic.identifier as CFString, 1, nil) else {
             throw Failure.export("HEIC unavailable")
         }
-        props[kCGImageDestinationLossyCompressionQuality] = 0.8
-        CGImageDestinationAddImage(dest, image, props as CFDictionary)   // EXIF, GPS, TIFF carried over
-        guard CGImageDestinationFinalize(dest) else { throw Failure.export("HEIC write failed") }
+        let isRAW = (CGImageSourceGetType(source) as String?).flatMap { UTType($0) }?.conforms(to: .rawImage) == true
+        let raw = isRAW ? CIRAWFilter(imageURL: src) : nil
+        if let raw {
+            var props = (CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]) ?? [:]
+            if let maxSide, let size = raw.outputImage?.extent.size {
+                raw.scaleFactor = Float(min(1, CGFloat(maxSide) / max(size.width, size.height)))
+            }
+            guard let image = raw.outputImage.flatMap({ CIContext().createCGImage($0, from: $0.extent) }) else {
+                throw Failure.noResource
+            }
+            props[kCGImagePropertyOrientation] = 1      // RAW render is already upright
+            props[kCGImageDestinationLossyCompressionQuality] = 0.8
+            CGImageDestinationAddImage(dest, image, props as CFDictionary)   // EXIF, GPS, TIFF carried over
+        } else {
+            // Re-encoding from the source keeps every metadata block (EXIF, GPS, TIFF, IPTC, XMP, Apple maker notes)
+            // and the HDR gain maps, scaled with the image. Pixels stay in sensor orientation so depth and mattes line up.
+            var options: [CFString: Any] = [kCGImageDestinationLossyCompressionQuality: 0.8,
+                                            kCGImageDestinationPreserveGainMap: true]
+            if let maxSide { options[kCGImageDestinationImageMaxPixelSize] = maxSide }
+            CGImageDestinationAddImageFromSource(dest, source, 0, options as CFDictionary)
+            for type in auxiliaryData {
+                if let info = CGImageSourceCopyAuxiliaryDataInfoAtIndex(source, 0, type) {
+                    CGImageDestinationAddAuxiliaryDataInfo(dest, type, info)
+                }
+            }
+        }
+        guard CGImageDestinationFinalize(dest) else {
+            try? FileManager.default.removeItem(at: dst)
+            throw Failure.export("HEIC write failed")
+        }
+
+        // Nothing may go missing silently: the original is only replaced when the new file holds every part of it.
+        // A RAW is rendered, so only its metadata is checked.
+        let written = CGImageSourceCreateWithURL(dst as CFURL, nil).map { parts($0, auxiliary: raw == nil) } ?? []
+        let lost = parts(source, auxiliary: raw == nil).subtracting(written)
+        guard lost.isEmpty else {
+            try? FileManager.default.removeItem(at: dst)
+            throw Failure.incomplete(lost.sorted())
+        }
         return dst
+    }
+
+    /// Readable names of the metadata blocks and auxiliary images a photo file holds.
+    static func parts(_ source: CGImageSource, auxiliary: Bool) -> Set<String> {
+        let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] ?? [:]
+        let blocks: [(CFString, String)] = [(kCGImagePropertyExifDictionary, "EXIF"), (kCGImagePropertyGPSDictionary, "GPS"),
+                                            (kCGImagePropertyIPTCDictionary, "IPTC"), (kCGImagePropertyMakerAppleDictionary, "Apple metadata")]
+        var found = Set(blocks.filter { props[$0.0] != nil }.map(\.1))
+        guard auxiliary else { return found }
+        for type in gainMaps + auxiliaryData where CGImageSourceCopyAuxiliaryDataInfoAtIndex(source, 0, type) != nil {
+            found.insert((type as String).replacingOccurrences(of: "kCGImageAuxiliaryDataType", with: "")
+                .replacingOccurrences(of: "SemanticSegmentation", with: "")
+                .replacingOccurrences(of: "GainMap", with: " gain map").replacingOccurrences(of: "Matte", with: " matte"))
+        }
+        return found
     }
 
     // MARK: Videos → HEVC
@@ -205,7 +261,7 @@ enum Transformer {
             throw Failure.export("HEVC unavailable")
         }
         s.videoComposition = try await composition(av, shortSide: c.preset.shortSide, maxFPS: normalSpeed ? 30 : nil)
-        s.metadata = try await av.load(.metadata)
+        s.metadata = try await metadata(asset, av)
         let url = URL.temporaryDirectory.appending(path: UUID().uuidString + ".mov")
         let session = Unchecked(s)
         step?("Encoding", 0)
@@ -227,6 +283,15 @@ enum Transformer {
             }
         } onCancel: { session.value.cancelExport() }
         return url
+    }
+
+    /// The file's metadata (capture date and time zone, place, camera, lens, software).
+    /// Slow-mo and edited videos come as a render without it: it is read from the original then.
+    static func metadata(_ asset: PHAsset, _ av: AVAsset) async throws -> [AVMetadataItem] {
+        guard av is AVURLAsset, !asset.hasAdjustments else {
+            return try await avAsset(asset, original: true).load(.metadata)
+        }
+        return try await av.load(.metadata)
     }
 
     /// Scales down to the target short side (keeping orientation) and caps the frame rate if asked.

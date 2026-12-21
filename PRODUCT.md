@@ -24,7 +24,8 @@ Used on iPhone, with the Photos library often in Optimize Storage mode (original
 
 ## Capabilities and Constraints
 
-- Largest Items (sorted by size, filters), Similar Photos and Bursts (pre-selected duplicates, best item kept), Live Photos to stills, Compress (HEVC video, HEIC photo), Swipe sorting, History.
+- Largest Items (sorted by size, filters), Similar Photos and Bursts (pre-selected duplicates, best item kept), Live Photos to stills, Compress (HEVC video, HEIC photo), Swipe sorting, History, Reminders (local notifications: regular, counted from the last visit; and after many new items, via Background App Refresh).
+- Play tab: games built on the swipe deck and the similar groups. Daily N (random pick drawn once a day, streak, optional daily reminder that skips days already played), On This Day (same date in past years, falls back to the week), 60-Second Sprint (largest first, best score kept), This or That (look-alikes two by two). Their deletions join the swipe's pending ones and go through the same button and iOS confirmation.
 - Swipe: the job is maximum space gained, fast; largest items first. Gestures stay as they are: left = delete, right = keep, up = favorite, plus Undo. File size stays prominent. Videos and Live Photos play from the card.
 - Every action starts from a direct button with its savings; no basket or staging step (the user rejected it).
 - Full photo library access required. Background work must never block Photos requests (lesson: heavy Vision work on the cooperative pool starved the app).
