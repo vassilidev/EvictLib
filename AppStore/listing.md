@@ -91,4 +91,5 @@ Internal group « Vassili », automatic distribution of every uploaded build.
 | --- | --- | --- | --- |
 | 1.0 | 1 | 2026-12-20 | 2.1 Information Needed (screen recording + questions) |
 | 1.0 | 2 | 2026-12-21 | Replaced by build 3 before review: onboarding added, answers in `review-reply.md`, recording attached |
-| 1.0 | 3 | 2026-12-21 | Waiting for Review (build 2 removed from the queue): Duplicates split from Bursts (series of look-alikes, nothing pre-selected, full-screen viewer), "same shot?" calibration |
+| 1.0 | 3 | 2026-12-21 | Replaced by build 4 before review: Duplicates split from Bursts (series of look-alikes, nothing pre-selected, full-screen viewer), "same shot?" calibration |
+| 1.0 | 4 | 2026-12-25 | Waiting for Review: offline and iCloud-only items, capture date kept inside converted files, Delete Both, marked items offered when leaving a game, safer deletions |

@@ -12,10 +12,22 @@ struct GamesView: View {
     @State private var memories: [Memory] = []
     @State private var week = false
     @State private var notificationsOff = false
+    @State private var reviewing = false
 
     var body: some View {
         let games = Games.shared
         List {
+            let marked = library.marked.compactMap { library.byID[$0] }
+            if !marked.isEmpty {
+                Section {
+                    Button { reviewing = true } label: {
+                        GameRow(title: "Marked to Delete",
+                                detail: "\(marked.count) \(marked.count == 1 ? "item" : "items"), \(marked.totalSize.fileSize)",
+                                icon: "trash.fill", color: .red)
+                    }
+                    .foregroundStyle(.primary)
+                }
+            }
             Section {
                 NavigationLink(value: Game.daily) { dailyRow(games) }
                 Picker("Photos per Day", selection: $dailyCount) {
@@ -49,6 +61,7 @@ struct GamesView: View {
             }
         }
         .navigationTitle("Play")
+        .sheet(isPresented: $reviewing) { MarkedReview() }
         .navigationDestination(for: Game.self) { GameView(game: $0) }
         .task(id: "\(library.items.count) \(Calendar.current.startOfDay(for: .now))") {
             let items = library.items
@@ -64,7 +77,8 @@ struct GamesView: View {
         let deck = games.todayDeck(library)
         let total = deck?.count ?? dailyCount
         let sorted = deck?.filter(library.isSorted).count ?? 0
-        let detail = if deck == nil { "\(dailyCount) random photos are waiting" }
+        let detail = if library.items.isEmpty && !library.scanned { "Reading your library…" }
+            else if deck == nil { "\(dailyCount) random photos are waiting" }
             else if sorted == total { "Done for today" }
             else { "\(sorted) of \(total) sorted" }
         return GameRow(title: "Daily \(total)", detail: detail, icon: "die.face.5.fill", color: .orange,
@@ -170,12 +184,13 @@ struct GameView: View {
 struct GameBar<Trailing: View>: View {
     let title: String
     var subtitle: String?
+    var close: (() -> Void)?                // instead of leaving right away
     @ViewBuilder var trailing: Trailing
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         HStack(spacing: 10) {
-            Button { dismiss() } label: {
+            Button { if let close { close() } else { dismiss() } } label: {
                 Image(systemName: "xmark").font(.body.weight(.semibold)).frame(width: 48, height: 48)
                     .contentShape(Circle())
             }
@@ -208,6 +223,9 @@ struct GameOver: View {
     let title: String
     let message: String
     var marked: [String] = []
+    var againTitle = "Play Again"
+    var doneTitle = "Done"
+    var undo: (() -> Void)?                 // takes back the last move
     var again: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
     @State private var shown = false
@@ -230,14 +248,29 @@ struct GameOver: View {
                 if !marked.isEmpty {
                     ActionBar(verb: "Delete", actions: actions(Set(marked), .delete))
                 }
-                if let again { TextButton(title: "Play Again", action: again) }
-                TextButton(title: "Done") { dismiss() }
+                if let undo { TextButton(title: "Undo Last", action: undo) }
+                if let again { TextButton(title: againTitle, action: again) }
+                TextButton(title: doneTitle) { dismiss() }
             }
             .padding(.bottom, 8)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.black.ignoresSafeArea())
         .onAppear { shown = true }
+    }
+}
+
+/// Leaving before the end: what was marked can go now. It stays marked otherwise, listed in the Play and Clean tabs.
+struct LeaveGame: View {
+    @Environment(Library.self) private var library
+    let marked: [String]
+    var resume: (() -> Void)?
+
+    var body: some View {
+        let size = marked.compactMap { library.byID[$0] }.totalSize.fileSize
+        GameOver(icon: "trash.circle.fill", color: .red, title: marked.isEmpty ? "All Clean" : "Delete Before You Go?",
+                 message: marked.isEmpty ? "What you marked is gone." : "\(marked.count) \(marked.count == 1 ? "item" : "items") marked, \(size). You can also do it later from the Play tab.",
+                 marked: marked, againTitle: "Keep Playing", doneTitle: "Not Now", again: resume)
     }
 }
 
@@ -253,33 +286,54 @@ struct DeckGame: View {
     @State private var start: Date?
     @State private var score: Int64?                // set when the sprint's time is up
     @State private var record = false
+    @State private var leaving = false
+    @State private var closing = false              // closed while a card was flying off
+    @State private var history = SwipeHistory()
+    @Environment(\.dismiss) private var dismiss
+
+    /// What this game marked and is still to delete.
+    private var markedHere: [String] {
+        game == .sprint ? (start == nil ? [] : sprintFound.map(\.id)) : (deck ?? []).filter(library.marked.contains)
+    }
 
     var body: some View {
         let open = deck?.filter { !library.isSorted($0) } ?? []
         let over = game == .sprint ? score != nil : deck != nil && open.isEmpty
         ZStack {
             Color.black.ignoresSafeArea()
-            if over {
+            if leaving {
+                // A sprint can't be resumed: its clock kept running.
+                LeaveGame(marked: markedHere, resume: game == .sprint ? nil : { leaving = false }).transition(.opacity)
+            } else if over {
                 // The swipe view goes away with its players, so no video keeps playing under the result.
                 if let score { sprintOver(score).transition(.opacity) }
                 else if let deck { deckOver(deck).transition(.opacity) }
             } else if game == .sprint || deck != nil {
-                SwipeView(deck: game == .sprint ? nil : deck)
+                SwipeView(deck: game == .sprint ? nil : deck, history: history)
                     .safeAreaInset(edge: .top) { bar(open) }
                 if game == .sprint && start == nil { intro.transition(.opacity) }
             } else {
                 ProgressView().tint(.white)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .safeAreaInset(edge: .top) { GameBar(title: title(Games.shared.dailyCount)) { EmptyView() } }
             }
         }
         .animation(.easeOut(duration: 0.25), value: score)
+        .animation(.easeOut(duration: 0.25), value: leaving)
+        .onChange(of: cleaned) { if cleaned { dismiss() } }
+        .onChange(of: history.flying) { if closing && !history.flying { closing = false; close() } }
         .animation(.easeOut(duration: 0.25), value: start)
-        .task(id: library.items.isEmpty) { await prepare() }
+        .task(id: "\(library.items.isEmpty) \(library.scanned)") { await prepare() }
         .task(id: start) { await runClock() }
         .onChange(of: open.count) { if game == .daily { Games.shared.checkDaily(library) } }
     }
 
     private func prepare() async {
-        guard deck == nil, !library.items.isEmpty else { return }
+        guard deck == nil else { return }
+        if library.items.isEmpty {
+            if library.scanned && game != .sprint { deck = [] }
+            return
+        }
         switch game {
         case .daily:
             deck = Games.shared.prepareDaily(library)
@@ -296,12 +350,19 @@ struct DeckGame: View {
         }
     }
 
+    private func close() {
+        if history.flying { closing = true } else if markedHere.isEmpty { dismiss() } else { leaving = true }
+    }
+
+    /// Everything marked was deleted on the way out, and the result has been read.
+    private var cleaned: Bool { leaving && markedHere.isEmpty && library.busy == nil && library.report == nil }
+
     // MARK: Bar
 
     @ViewBuilder private func bar(_ open: [String]) -> some View {
         if game == .sprint {
             let found = sprintFound.totalSize
-            GameBar(title: "60-Second Sprint", subtitle: found > 0 ? "\(found.fileSize) found" : "Swipe left to delete") {
+            GameBar(title: "60-Second Sprint", subtitle: found > 0 ? "\(found.fileSize) found" : "Swipe left to delete", close: close) {
                 if let start {
                     Text(timerInterval: start...start.addingTimeInterval(Games.sprintLength), countsDown: true)
                 } else {
@@ -310,7 +371,7 @@ struct DeckGame: View {
             }
         } else {
             let total = deck?.count ?? 0
-            GameBar(title: title(total), subtitle: open.first.flatMap(context)) {
+            GameBar(title: title(total), subtitle: open.first.flatMap(context), close: close) {
                 Text("\(min(total - open.count + 1, total))/\(total)")
                     .accessibilityLabel("\(total - open.count) of \(total) sorted")
             }
@@ -337,7 +398,8 @@ struct DeckGame: View {
     // MARK: Ends
 
     @ViewBuilder private func deckOver(_ deck: [String]) -> some View {
-        let marked = deck.filter(library.marked.contains)
+        let marked = markedHere
+        let undo = history.canUndo(library) ? { history.undo(library) } : nil
         if game == .daily {
             let streak = Games.shared.streak
             GameOver(icon: "flame.fill", color: .orange,
@@ -345,11 +407,11 @@ struct DeckGame: View {
                      message: deck.isEmpty ? "Every photo is already sorted."
                         : streak > 1 ? "\(streak)-day streak. A new pick is waiting tomorrow."
                         : "Your streak starts today. A new pick is waiting tomorrow.",
-                     marked: marked)
+                     marked: marked, undo: undo)
         } else {
             GameOver(icon: "calendar.badge.checkmark", color: .pink, title: "All Caught Up",
                      message: "Nothing left from this day in past years. Tomorrow brings another one.",
-                     marked: marked)
+                     marked: marked, undo: undo)
         }
     }
 
@@ -392,7 +454,8 @@ struct DeckGame: View {
     private func runClock() async {
         guard let start else { return }
         try? await Task.sleep(for: .seconds(max(0, start.addingTimeInterval(Games.sprintLength).timeIntervalSinceNow)))
-        guard !Task.isCancelled else { return }
+        while history.flying && !Task.isCancelled { try? await Task.sleep(for: .milliseconds(50)) }     // the last swipe counts
+        guard !Task.isCancelled, !leaving else { return }
         let found = sprintFound.totalSize
         record = Games.shared.recordSprint(found)
         score = found
@@ -439,13 +502,17 @@ struct DuelGame: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var duel: Duel?
     @State private var steps: [Step] = []
-    @State private var chosen: String?
+    @State private var verdict: Verdict?
+    @State private var leaving = false
+    @Environment(\.dismiss) private var dismiss
     @State private var haptic = 0
     @State private var preloader = SwipePreloader()
 
+    private enum Verdict: Equatable { case keep(String), neither }
+
     private struct Step {
         let before: Duel
-        let marked: String?
+        let marked: [String]
         let kept: [String]
     }
 
@@ -453,10 +520,12 @@ struct DuelGame: View {
         let pair = duel?.pair
         ZStack {
             Color.black.ignoresSafeArea()
-            if let pair {
+            if leaving {
+                LeaveGame(marked: markedHere) { leaving = false }.transition(.opacity)
+            } else if let pair {
                 VStack(spacing: 2) {
-                    side(pair.champion, against: pair.challenger, top: true)
-                    side(pair.challenger, against: pair.champion, top: false)
+                    side(pair.champion, top: true)
+                    side(pair.challenger, top: false)
                 }
             } else if duel != nil {
                 over
@@ -465,16 +534,26 @@ struct DuelGame: View {
                     .tint(.white).padding(40)
             }
         }
-        .safeAreaInset(edge: .top) { if duel == nil || pair != nil { bar } }
-        .safeAreaInset(edge: .bottom) { if pair != nil { controls } }
+        .safeAreaInset(edge: .top) { if !leaving && (duel == nil || pair != nil) { bar } }
+        .safeAreaInset(edge: .bottom) { if !leaving && pair != nil { controls } }
         .sensoryFeedback(.impact(weight: .medium), trigger: haptic)
         .task(id: library.duplicates == nil) { prepare() }
         .task(id: pair.map { [$0.champion, $0.challenger] }) {
             let ids = (pair.map { [$0.champion, $0.challenger] } ?? []) + (duel?.upcoming ?? [])
             preloader.prepare(ids.compactMap { library.assets[$0] }.filter { $0.mediaType == .image })
         }
+        .animation(.easeOut(duration: 0.25), value: leaving)
+        .onChange(of: cleaned) { if cleaned { dismiss() } }
+        .onChange(of: library.scans) { duel?.prune { library.byID[$0] != nil } }
         .onDisappear { preloader.prepare([]) }
     }
+
+    private func close() {
+        guard verdict == nil else { return }        // the last choice is still being applied
+        if markedHere.isEmpty { dismiss() } else { leaving = true }
+    }
+
+    private var cleaned: Bool { leaving && markedHere.isEmpty && library.busy == nil && library.report == nil }
 
     private func prepare() {
         guard duel == nil, let similar = library.lookalikes else { return }
@@ -482,11 +561,11 @@ struct DuelGame: View {
                                 size: { library.byID[$0]?.size ?? 0 }))
     }
 
-    private var markedHere: [String] { steps.compactMap(\.marked).filter(library.marked.contains) }
+    private var markedHere: [String] { steps.flatMap(\.marked).filter { library.marked.contains($0) && library.byID[$0] != nil } }
 
     private var bar: some View {
         let freed = markedHere.compactMap { library.byID[$0] }.totalSize
-        return GameBar(title: "This or That", subtitle: freed > 0 ? "\(freed.fileSize) to free" : "Tap the one to keep") {
+        return GameBar(title: "This or That", subtitle: freed > 0 ? "\(freed.fileSize) to free" : "Tap the one to keep", close: close) {
             if let duel, !duel.groups.isEmpty {
                 Text("\(min(duel.group + 1, duel.groups.count))/\(duel.groups.count)")
                     .accessibilityLabel("Group \(duel.group + 1) of \(duel.groups.count)")
@@ -494,16 +573,17 @@ struct DuelGame: View {
         }
     }
 
-    private func side(_ id: String, against other: String, top: Bool) -> some View {
+    private func side(_ id: String, top: Bool) -> some View {
         let size = library.byID[id]?.size ?? 0
+        let kept = verdict == .keep(id)
         return FullBleed(asset: library.assets[id])
             .id(id)
-            .overlay { if chosen == other { Color.black.opacity(0.55) } }
+            .overlay { if verdict != nil && !kept { Color.black.opacity(0.55) } }
             .overlay {
-                if let chosen {
-                    Image(systemName: chosen == id ? "checkmark.circle.fill" : "trash.circle.fill")
+                if verdict != nil {
+                    Image(systemName: kept ? "checkmark.circle.fill" : "trash.circle.fill")
                         .font(.system(size: 64))
-                        .foregroundStyle(.white, chosen == id ? Color.green : Color.red)
+                        .foregroundStyle(.white, kept ? Color.green : Color.red)
                         .transition(.scale(scale: 0.6).combined(with: .opacity))
                 }
             }
@@ -518,32 +598,39 @@ struct DuelGame: View {
             .contentShape(Rectangle())
             .onTapGesture { pick(id) }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(top ? "Top" : "Bottom") photo, \(size.fileSize)")
+            .accessibilityLabel("\(top ? "Top" : "Bottom") photo, \(size.fileSize), \(library.byID[id]?.date?.formatted() ?? "no date")")
             .accessibilityHint("Keeps this one and deletes the other")
             .accessibilityAddTraits(.isButton)
     }
 
     private var controls: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 2) {
             Button { undo() } label: {
-                Image(systemName: "arrow.uturn.backward").font(.title2.weight(.semibold)).frame(width: 66, height: 56)
+                Image(systemName: "arrow.uturn.backward").font(.title3.weight(.semibold)).frame(width: 52, height: 56)
                     .contentShape(Capsule())
             }
             .disabled(steps.isEmpty)
             .accessibilityLabel("Undo")
-            Button { keepBoth() } label: {
-                Text("Keep Both").font(.headline).frame(minWidth: 110, minHeight: 56).contentShape(Capsule())
-            }
-            Button { skip() } label: {
-                Text("Skip").font(.headline).frame(minWidth: 80, minHeight: 56).contentShape(Capsule())
-            }
+            choice("Delete Both", .red) { deleteBoth() }
+            choice("Keep Both", .green) { keepBoth() }
+            choice("Skip", .primary) { skip() }
         }
         .buttonStyle(PressStyle())
         .foregroundStyle(.primary)
         .padding(6)
+        .background(.black.opacity(0.5), in: .capsule)      // the colored labels stay readable over bright photos
         .glassBackground(Capsule(), interactive: true)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)        // four choices on one line
+        .padding(.horizontal, 12)
         .padding(.bottom, 14)
-        .disabled(chosen != nil)
+        .disabled(verdict != nil)
+    }
+
+    private func choice(_ title: String, _ color: some ShapeStyle, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(.headline).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.75)
+                .padding(.horizontal, 10).frame(minHeight: 56).contentShape(Capsule())
+        }
     }
 
     @ViewBuilder private var over: some View {
@@ -553,9 +640,10 @@ struct DuelGame: View {
                      message: "Nothing left to compare. Similar photos show up here as soon as they're found.")
         } else {
             GameOver(icon: "checkmark.seal.fill", color: .indigo, title: "All Compared",
-                     message: marked.isEmpty ? "You kept everything."
+                     message: marked.isEmpty ? (steps.allSatisfy { $0.marked.isEmpty } ? "You kept everything." : "What you marked is gone.")
                         : "\(marked.count) \(marked.count == 1 ? "photo" : "photos") to delete, \(marked.compactMap { library.byID[$0] }.totalSize.fileSize).",
-                     marked: marked)
+                     marked: marked,
+                     undo: steps.last.map { $0.marked.allSatisfy { library.byID[$0] != nil } } == true ? { undo() } : nil)
         }
     }
 
@@ -563,15 +651,30 @@ struct DuelGame: View {
 
     /// Shows the verdict for a moment, then the next challenger comes in.
     private func pick(_ id: String) {
-        guard chosen == nil, let before = duel else { return }
-        haptic += 1
-        withAnimation(.snappy(duration: 0.2)) { chosen = id }
-        Task {
-            try? await Task.sleep(for: .milliseconds(reduceMotion ? 150 : 380))
+        settle(.keep(id)) { before in
             var next = before
             let loser = next.keep(id)
             // The group is over: its last winner is a keeper.
-            apply(Step(before: before, marked: loser, kept: next.group != before.group ? [id] : []), next)
+            return (Step(before: before, marked: loser.map { [$0] } ?? [], kept: next.group != before.group ? [id] : []), next)
+        }
+    }
+
+    private func deleteBoth() {
+        settle(.neither) { before in
+            var next = before
+            return (Step(before: before, marked: next.deleteBoth(), kept: []), next)
+        }
+    }
+
+    private func settle(_ v: Verdict, _ move: @escaping (Duel) -> (Step, Duel)) {
+        guard verdict == nil, let before = duel else { return }
+        haptic += 1
+        withAnimation(.snappy(duration: 0.2)) { verdict = v }
+        Task {
+            try? await Task.sleep(for: .milliseconds(reduceMotion ? 150 : 380))
+            var (step, next) = move(before)
+            next.prune { library.byID[$0] != nil }      // something may have been deleted elsewhere meanwhile
+            apply(step, next)
         }
     }
 
@@ -579,7 +682,7 @@ struct DuelGame: View {
         guard let before = duel, let pair = before.pair else { return }
         var next = before
         next.keepBoth()
-        apply(Step(before: before, marked: nil,
+        apply(Step(before: before, marked: [],
                    kept: [pair.challenger] + (next.group != before.group ? [pair.champion] : [])), next)
     }
 
@@ -587,23 +690,25 @@ struct DuelGame: View {
         guard let before = duel else { return }
         var next = before
         next.skipGroup()
-        apply(Step(before: before, marked: nil, kept: []), next)
+        apply(Step(before: before, marked: [], kept: []), next)
     }
 
     private func apply(_ step: Step, _ next: Duel) {
-        if let m = step.marked { library.marked.insert(m) }
+        library.marked.formUnion(step.marked)
         library.kept.formUnion(step.kept)
         steps.append(step)
         withAnimation(.easeOut(duration: 0.2)) {
             duel = next
-            chosen = nil
+            verdict = nil
         }
     }
 
     private func undo() {
         guard let step = steps.popLast() else { return }
-        if let m = step.marked { library.marked.remove(m) }
+        library.marked.subtract(step.marked)
         library.kept.subtract(step.kept)
-        withAnimation(.easeOut(duration: 0.2)) { duel = step.before }
+        var before = step.before
+        before.prune { library.byID[$0] != nil }
+        withAnimation(.easeOut(duration: 0.2)) { duel = before }
     }
 }

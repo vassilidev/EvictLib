@@ -124,7 +124,7 @@ struct CompressView: View {
         let c = library.compression
         let candidates = library.items.filter { c.gain($0) > 0 }.sorted { c.gain($0) > c.gain($1) }
         ScrollView {
-            note("Videos to HEVC \(c.preset.rawValue)\(c.normalSpeed ? ", slow-mo at normal speed" : ""). Photos to HEIC\(c.photoMaxSide.map { " at \($0) px" } ?? ""). Touch and hold an item to compare before and after.")
+            note("Videos to HEVC \(c.preset.rawValue)\(c.normalSpeed ? ", slow-mo at normal speed" : ""). Photos to HEIC\(c.photoMaxSide.map { " at \($0) px" } ?? ""). Touch and hold an item to compare before and after. In Photos, sort by Date Captured to find each new version in its place.")
             SelectableGrid(items: candidates, selection: $selection, caption: { "−" + c.gain($0).fileSize }) { previewing = $0 }
         }
         .navigationTitle("Compress")
@@ -200,10 +200,11 @@ struct CompressionPreview: View {
             .navigationBarTitleDisplayMode(.inline)
         }
         .presentationDetents([.large])
-        .task {
-            guard let asset = library.assets[item.id] else { return }
+        .task(id: Connection.shared.online) {
+            guard result == nil, let asset = library.assets[item.id] else { return }
+            error = nil
             do { result = try await Transformer.preview(asset, compression) }
-            catch { self.error = error.localizedDescription }
+            catch { if !Task.isCancelled { self.error = error.localizedDescription } }
         }
     }
 
@@ -265,9 +266,13 @@ struct ClustersView: View {
         .fullScreenCover(isPresented: $calibrating) { CalibrationView() }
         .fullScreenCover(item: $viewing) { ClusterViewer(cluster: $0, selection: $selection) }
         // Copies: every item but the best one is pre-selected, once per group, so a refresh never resets a change.
-        .task(id: clusters.map(\.id)) {
+        .task(id: clusters.map { [$0.id] + $0.keep.sorted() }) {
             guard mode == .duplicates else { return }
-            for c in clusters where !seen.contains(c.id) { selection.formUnion(library.extras(c)) }
+            for c in clusters where !seen.contains(c.id) {
+                selection.formUnion(library.extras(c))
+                selection.subtract(c.keep)          // it may have been an extra of an earlier version of the group
+            }
+            for c in clusters where selection.isSuperset(of: c.members) { selection.subtract(c.keep) }
             seen.formUnion(clusters.map(\.id))
         }
     }
@@ -535,16 +540,38 @@ struct GlassGroup<Content: View>: View {
     }
 }
 
+/// The moves of a swipe session, kept by the game so they outlive the swipe view.
+@MainActor @Observable
+final class SwipeHistory {
+    enum Choice { case delete, keep, favorite }
+    fileprivate(set) var moves: [(id: String, choice: Choice)] = []
+    fileprivate(set) var flying = false         // a card is on its way out, its choice not recorded yet
+
+    /// False once the last item is gone from the library.
+    func canUndo(_ library: Library) -> Bool { moves.last.map { library.byID[$0.id] != nil } ?? false }
+
+    func undo(_ library: Library) {
+        guard !flying, let (id, c) = moves.popLast() else { return }
+        switch c {
+        case .delete: library.marked.remove(id)
+        case .keep: library.kept.remove(id)
+        case .favorite:
+            library.kept.remove(id)
+            Task { await library.setFavorite(id, false) }
+        }
+    }
+}
+
 /// The photo owns the screen; size, facts and controls float on glass. Largest items first.
 struct SwipeView: View {
     /// A game's items, in play order; nil plays the whole library, largest first.
-    var deck: [String]? = nil
-    private enum Choice { case delete, keep, favorite }
+    var deck: [String]?
+    @State private var history: SwipeHistory
+    private typealias Choice = SwipeHistory.Choice
     @Environment(Library.self) private var library
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var drag: CGSize = .zero
-    @State private var undo: [(id: String, choice: Choice)] = []
     @State private var reviewing = false
     @State private var playing: Item?
     @State private var haptic = 0
@@ -553,6 +580,11 @@ struct SwipeView: View {
     @AppStorage("swipeMuted") private var muted = true
 
     private let threshold: CGFloat = 110
+
+    init(deck: [String]? = nil, history: SwipeHistory? = nil) {
+        self.deck = deck
+        _history = State(initialValue: history ?? SwipeHistory())
+    }
 
     var body: some View {
         let window = deck.map { ids in Array(ids.lazy.compactMap { library.byID[$0] }.filter(library.needsSorting).prefix(3)) }
@@ -573,12 +605,12 @@ struct SwipeView: View {
         }
         .overlay(alignment: .top) { header(next, marked) }
         .overlay(alignment: .bottom) {
-            if next != nil { controls(next) } else if !undo.isEmpty { undoOnly }
+            if next != nil { controls(next) } else if history.canUndo(library) { undoOnly }
         }
         .environment(\.colorScheme, .dark)     // media viewer, like Photos
         .sensoryFeedback(.impact(weight: .medium), trigger: haptic)
         // The current item and the next two are kept ready; anything else is released.
-        .task(id: window.map(\.id)) { preloader.prepare(window.compactMap { library.assets[$0.id] }) }
+        .task(id: window.map(\.id) + [Connection.shared.online ? "online" : ""]) { preloader.prepare(window.compactMap { library.assets[$0.id] }) }
         .onDisappear { preloader.prepare([]) }
         .sheet(isPresented: $reviewing) { MarkedReview() }
         .fullScreenCover(item: $playing) { item in
@@ -614,11 +646,13 @@ struct SwipeView: View {
             .rotationEffect(.degrees(reduceMotion ? 0 : Double(drag.width) / 22), anchor: .bottom)
             .gesture(DragGesture(minimumDistance: 12)
                 .onChanged { v in
+                    guard !history.flying else { return }
                     let before = decision(drag)
                     drag = v.translation
                     if decision(drag) != nil && before == nil { haptic += 1 }     // the one haptic of a swipe
                 }
                 .onEnded { v in
+                    guard !history.flying else { return }
                     if let c = decision(v.translation) ?? decision(v.predictedEndTranslation) {
                         if decision(v.translation) == nil { haptic += 1 }     // a fast flick never crossed the threshold
                         commit(c, item, toward: v.predictedEndTranslation)
@@ -668,6 +702,7 @@ struct SwipeView: View {
 
     /// Buttons and VoiceOver: no threshold was crossed, so this is the decision's one haptic.
     private func tap(_ c: Choice, _ item: Item) {
+        guard !history.flying else { return }
         haptic += 1
         commit(c, item, toward: .zero)
     }
@@ -683,8 +718,10 @@ struct SwipeView: View {
         case .keep: CGSize(width: 720, height: drag.height + predicted.height * 0.2)
         case .favorite: CGSize(width: drag.width + predicted.width * 0.2, height: -1100)
         }
+        history.flying = true
         withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) { drag = away } completion: {
             withAnimation(.easeOut(duration: 0.2)) { choose(c, item) }
+            history.flying = false
         }
     }
 
@@ -696,23 +733,14 @@ struct SwipeView: View {
             library.kept.insert(item.id)
             Task { await library.setFavorite(item.id, true) }
         }
-        undo.append((item.id, c))
+        history.moves.append((item.id, c))
         var t = Transaction()
         t.disablesAnimations = true
         withTransaction(t) { drag = .zero; whole = false }
     }
 
     private func revert() {
-        guard let (id, c) = undo.popLast() else { return }
-        withAnimation(.easeOut(duration: 0.2)) {
-            switch c {
-            case .delete: library.marked.remove(id)
-            case .keep: library.kept.remove(id)
-            case .favorite:
-                library.kept.remove(id)
-                Task { await library.setFavorite(id, false) }
-            }
-        }
+        withAnimation(.easeOut(duration: 0.2)) { history.undo(library) }
     }
 
     // MARK: Glass HUD
@@ -822,7 +850,9 @@ struct SwipeView: View {
             if !muted { try? AVAudioSession.sharedInstance().setCategory(.playback) }    // plays even in silent mode
         } label: {
             Group {
-                if preloader.players[item.id] == nil {
+                if preloader.missing.contains(item.id) {
+                    Image(systemName: "icloud.slash").font(.body.weight(.semibold))
+                } else if preloader.players[item.id] == nil {
                     ProgressView()
                 } else {
                     Image(systemName: muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
@@ -835,13 +865,13 @@ struct SwipeView: View {
         .buttonStyle(PressStyle())
         .glassBackground(Circle(), interactive: true)
         .padding(.trailing, 20)
-        .accessibilityLabel(muted ? "Turn sound on" : "Mute")
+        .accessibilityLabel(preloader.missing.contains(item.id) ? "Video not on this iPhone" : muted ? "Turn sound on" : "Mute")
     }
 
     private func actionBar(_ item: Item?) -> some View {
         HStack(spacing: 6) {
             control("Delete", "trash.fill", .red) { if let item { tap(.delete, item) } }.disabled(item == nil)
-            control("Undo", "arrow.uturn.backward", .secondary) { revert() }.disabled(undo.isEmpty)
+            control("Undo", "arrow.uturn.backward", .secondary) { revert() }.disabled(!history.canUndo(library))
             control("Favorite", "heart.fill", .pink) { if let item { tap(.favorite, item) } }.disabled(item == nil)
             control("Keep", "checkmark", .green) { if let item { tap(.keep, item) } }.disabled(item == nil)
         }
@@ -870,32 +900,43 @@ final class SwipePreloader {
     static let photoSize = CGSize(width: 1400, height: 2600)
 
     private(set) var players: [String: AVPlayer] = [:]
-    @ObservationIgnored private var loading: [String: PHImageRequestID] = [:]
+    private(set) var missing: Set<String> = []      // videos that couldn't be loaded: in iCloud, and offline
+    @ObservationIgnored private var loading: [String: Task<Void, Never>] = [:]
     @ObservationIgnored private var warm: [PHAsset] = []
 
     func prepare(_ window: [PHAsset]) {
         let ids = Set(window.map(\.localIdentifier))
         for (id, request) in loading where !ids.contains(id) {
-            PHImageManager.default().cancelImageRequest(request)
+            request.cancel()
             loading[id] = nil
         }
         for (id, player) in players where !ids.contains(id) {
             player.pause()
             players[id] = nil
         }
-        for a in window where a.mediaType == .video && players[a.localIdentifier] == nil && loading[a.localIdentifier] == nil {
+        missing = []
+        let online = Connection.isOnline
+        for (n, a) in window.enumerated() where a.mediaType == .video && players[a.localIdentifier] == nil && loading[a.localIdentifier] == nil {
             let id = a.localIdentifier
-            let o = PHVideoRequestOptions()
-            o.isNetworkAccessAllowed = true
-            o.deliveryMode = .highQualityFormat
-            loading[id] = PHImageManager.default().requestPlayerItem(forVideo: a, options: o) { item, _ in
-                Task { @MainActor in
-                    guard self.loading.removeValue(forKey: id) != nil, let item else { return }
-                    let player = AVPlayer(playerItem: item)
-                    player.isMuted = true
-                    player.actionAtItemEnd = .none
-                    self.players[id] = player
+            if online && n > 0 && !Connection.isGenerous { continue }      // on cellular, only what is on screen
+            loading[id] = Task {
+                let item: AVPlayerItem? = try? await Cloud.request(stall: online ? Transformer.stall : nil) { moved, finish in
+                    let o = PHVideoRequestOptions()
+                    o.isNetworkAccessAllowed = online
+                    o.deliveryMode = .automatic
+                    o.progressHandler = { p, _, _, _ in moved(p) }
+                    let request = PHImageManager.default().requestPlayerItem(forVideo: a, options: o) { item, _ in
+                        finish(item.map { .success($0) } ?? .failure(Transformer.Failure.noResource))
+                    }
+                    return { PHImageManager.default().cancelImageRequest(request) }
                 }
+                guard !Task.isCancelled else { return }
+                loading[id] = nil
+                guard let item else { missing.insert(id); return }
+                let player = AVPlayer(playerItem: item)
+                player.isMuted = true
+                player.actionAtItemEnd = .none
+                players[id] = player
             }
         }
         let photos = window.filter { $0.mediaType == .image }
@@ -947,8 +988,10 @@ struct FullBleed: View {
     let asset: PHAsset?
     var fit = false
     @State private var image: UIImage?
+    @State private var missing = false
 
     var body: some View {
+        let online = Connection.shared.online
         GeometryReader { geo in
             if let image {
                 Image(uiImage: image)
@@ -956,19 +999,26 @@ struct FullBleed: View {
                     .aspectRatio(contentMode: fit ? .fit : .fill)
                     .frame(width: geo.size.width, height: geo.size.height)
                     .clipped()
+            } else if missing {
+                Label("In iCloud, not on this iPhone", systemImage: "icloud.slash")
+                    .font(.subheadline).foregroundStyle(.secondary)
+                    .frame(width: geo.size.width, height: geo.size.height)
+            } else {
+                ProgressView().tint(.white).frame(width: geo.size.width, height: geo.size.height)
             }
         }
         .ignoresSafeArea()
         .contentShape(Rectangle())
-        .task(id: asset?.localIdentifier) {
+        .task(id: "\(asset?.localIdentifier ?? "") \(online)") {
             guard let asset else { return }
             // Same manager and size as the preloader, so the next photos come out of its warm cache.
             let o = PHImageRequestOptions()
-            o.isNetworkAccessAllowed = true
+            o.isNetworkAccessAllowed = online
             o.deliveryMode = .opportunistic
             SwipePreloader.images.requestImage(for: asset, targetSize: SwipePreloader.photoSize,
-                                               contentMode: .aspectFill, options: o) { img, _ in
+                                               contentMode: .aspectFill, options: o) { img, info in
                 if let img { image = img }
+                else if (info?[PHImageResultIsDegradedKey] as? Bool) != true { missing = true }
             }
         }
     }
@@ -978,14 +1028,20 @@ struct FullBleed: View {
 struct MarkedReview: View {
     @Environment(Library.self) private var library
     @Environment(\.dismiss) private var dismiss
+    @State private var shown: Set<String> = []      // stays put, so a tap can be taken back
 
     var body: some View {
-        @Bindable var library = library
+        let selection = Binding { library.marked } set: { new in
+            let rescued = library.marked.subtracting(new)
+            library.kept = library.kept.union(rescued).subtracting(new)
+            library.marked = new
+        }
         NavigationStack {
             ScrollView {
                 note("Tap an item to keep it.")
-                SelectableGrid(items: library.items.filter { library.marked.contains($0.id) }, selection: $library.marked)
+                SelectableGrid(items: library.items.filter { shown.contains($0.id) }, selection: selection)
             }
+            .onAppear { shown = library.marked }
             .navigationTitle("To Delete")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Done") { dismiss() } }
@@ -1006,7 +1062,7 @@ struct HistoryView: View {
     var body: some View {
         List {
             Section {
-                Label("Deleted items stay in Recently Deleted for 30 days. Empty that album in Photos to free the space now.",
+                Label("Deleted items stay in Recently Deleted for 30 days. Empty that album in Photos to free the space now. With Optimize iPhone Storage, part of it is freed in iCloud.",
                       systemImage: "info.circle")
                 Button("Open Photos", systemImage: "photo.on.rectangle") { openURL(photosURL) }
             }

@@ -38,6 +38,39 @@ struct ReplaceTests {
         #expect(abs(created.duration - original.duration) < 0.5)
     }
 
+    /// WhatsApp-style video: no capture date in the QuickTime metadata, only in the library.
+    @Test func videoFileCarriesTheCaptureDate() async throws {
+        let original = try await makeAsset(try await video(), .video)
+        let (id, _) = try await Transformer.replace(original, .compress(Compression()), requireGain: false)
+        let created = try #require(PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject)
+        let resource = try #require(PHAssetResource.assetResources(for: created).first { $0.type == .video })
+        let file = AVURLAsset(url: try await Transformer.download(resource))
+        let item = try #require(try await file.load(.creationDate))
+        let written = try #require(try await item.load(.dateValue))
+        #expect(abs(written.timeIntervalSince(date)) < 1)
+        try await Task.sleep(for: .seconds(5))      // the library reads the file again after the import
+        let later = try #require(PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject)
+        #expect(later.creationDate == date)
+    }
+
+    @Test func photoFileCarriesTheCaptureDate() async throws {
+        let original = try await makeAsset(try jpeg(), .photo)
+        let (id, _) = try await Transformer.replace(original, .compress(Compression()), requireGain: false)
+        let created = try #require(PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject)
+        let photo = try #require(PHAssetResource.assetResources(for: created).first { $0.type == .photo })
+        let file = try await Transformer.download(photo)
+        let source = try #require(CGImageSourceCreateWithURL(file as CFURL, nil))
+        let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+        let exif = try #require(props?[kCGImagePropertyExifDictionary] as? [CFString: Any])
+        let stamp = try #require(exif[kCGImagePropertyExifDateTimeOriginal] as? String)
+        let offset = try #require(exif[kCGImagePropertyExifOffsetTimeOriginal] as? String)
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy:MM:dd HH:mm:ssxxx"
+        #expect(f.date(from: stamp + offset) == date)
+        #expect(exif[kCGImagePropertyExifLensModel] as? String == "EvictLibTest")
+    }
+
     @Test func stillConversion() async throws {
         // A synthetic Live Photo isn't possible here: this checks the "keep only the photo" path.
         let original = try await makeAsset(try jpeg(), .photo)

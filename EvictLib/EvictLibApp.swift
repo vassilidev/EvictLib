@@ -11,7 +11,20 @@ struct EvictLibApp: App {
 
     init() {
         UserDefaults.standard.register(defaults: Reminders.defaults)
+        Self.clearTemporaryFiles()
         UNUserNotificationCenter.current().delegate = NotificationRouter.shared     // before launch ends: cold starts too
+    }
+
+    /// Videos left half-written when the app was killed during a cleanup.
+    private static func clearTemporaryFiles() {
+        let launch = Date.now
+        Task.detached(priority: .utility) {
+            let keys: Set<URLResourceKey> = [.addedToDirectoryDateKey]
+            let files = (try? FileManager.default.contentsOfDirectory(at: .temporaryDirectory, includingPropertiesForKeys: Array(keys))) ?? []
+            for f in files where (try? f.resourceValues(forKeys: keys).addedToDirectoryDate).map({ $0 < launch }) == true {
+                try? FileManager.default.removeItem(at: f)
+            }
+        }
     }
 
     var body: some Scene {
@@ -48,6 +61,7 @@ struct EvictLibApp: App {
                 case .active:
                     status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
                     Reminders.visitStarted()
+                    library.connectionReturned()
                     Task { await DailyReminder.reschedule() }
                 case .background:
                     library.persist()

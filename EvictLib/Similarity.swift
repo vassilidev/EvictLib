@@ -126,7 +126,9 @@ struct Cluster: Identifiable {
 
     func pruned(to assets: [String: PHAsset]) -> Cluster? {
         let m = members.filter { assets[$0] != nil }
-        return m.count > 1 ? Cluster(id: id, members: m, keep: keep, similarity: similarity) : nil
+        // When the best item is gone, another one takes its place: a group never goes entirely.
+        let kept = keep.intersection(m)
+        return m.count > 1 ? Cluster(id: id, members: m, keep: kept.isEmpty ? [m[0]] : kept, similarity: similarity) : nil
     }
 }
 
@@ -181,7 +183,7 @@ enum Similarity {
         trace("similar: \(n) candidates, \(needed.count) in pairs, \(missing.count) fingerprints to compute")
         for (done, a) in missing.enumerated() {
             if Task.isCancelled { return (nil, prints) }
-            prints[a.localIdentifier] = await makePrint(a)
+            if let p = await makePrint(a) { prints[a.localIdentifier] = p }
             if done % 10 == 0 { progress(Double(done) / Double(missing.count)) }
         }
 
@@ -327,7 +329,7 @@ enum Similarity {
     // MARK: Fingerprints
 
     /// Vision runs synchronously; keep it off Swift's cooperative threads so the rest of the app never waits on it.
-    static let visionQueue = DispatchQueue(label: "com.joffroy.evictlib.vision", qos: .utility)
+    static let visionQueue = DispatchQueue(label: "com.vassilidev.evictlib.vision", qos: .utility)
 
     static func makePrint(_ a: PHAsset) async -> Print? {
         var frames: [CGImage] = []
@@ -335,7 +337,7 @@ enum Similarity {
             frames = await videoFrames(a)
         } else if let img = await image(a) {
             frames = [img]
-        } else if let img = await image(a, network: true) {
+        } else if Connection.isOnline, let img = await image(a, network: true) {
             frames = [img]
         }
         guard !frames.isEmpty else { return nil }
@@ -365,18 +367,22 @@ enum Similarity {
     /// Without network: the small thumbnail Photos always keeps on device (instant, enough to fingerprint).
     /// With network: a real high-quality render, downloaded from iCloud if needed.
     static func image(_ a: PHAsset, side: CGFloat = 384, network: Bool = false) async -> CGImage? {
-        let o = PHImageRequestOptions()
-        o.deliveryMode = network ? .highQualityFormat : .fastFormat     // both call the handler exactly once
-        o.isNetworkAccessAllowed = network
-        o.resizeMode = .fast
-        return await withCheckedContinuation { c in
-            PHImageManager.default().requestImage(for: a, targetSize: CGSize(width: side, height: side),
-                                                  contentMode: .aspectFit, options: o) { img, _ in c.resume(returning: img?.cgImage) }
+        try? await Cloud.request(stall: network ? Transformer.stall : nil) { moved, finish in
+            let o = PHImageRequestOptions()
+            o.deliveryMode = network ? .highQualityFormat : .fastFormat     // both call the handler exactly once
+            o.isNetworkAccessAllowed = network
+            o.resizeMode = .fast
+            o.progressHandler = { p, _, _, _ in moved(p) }
+            let id = PHImageManager.default().requestImage(for: a, targetSize: CGSize(width: side, height: side),
+                                                           contentMode: .aspectFit, options: o) { img, _ in
+                finish(img?.cgImage.map { .success($0) } ?? .failure(Transformer.Failure.noResource))
+            }
+            return { PHImageManager.default().cancelImageRequest(id) }
         }
     }
 
     static func videoFrames(_ a: PHAsset) async -> [CGImage] {
-        guard let av = try? await Transformer.avAsset(a, original: false) else { return [] }
+        guard let av = try? await Transformer.smallVideo(a) else { return [] }
         let g = AVAssetImageGenerator(asset: av)
         g.appliesPreferredTrackTransform = true
         g.maximumSize = CGSize(width: 384, height: 384)

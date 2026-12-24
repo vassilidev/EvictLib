@@ -56,11 +56,13 @@ struct Meta: Codable {
     var liveGain: Int64
     var uti: String?
     var edited: Bool
+    var partial: Bool?              // a size was unknown: read again at the next scan
 
     init(_ a: PHAsset) {
         let res = PHAssetResource.assetResources(for: a)
         size = res.reduce(0) { $0 + $1.bytes }
-        liveGain = a.mediaSubtypes.contains(.photoLive) ? size - (Transformer.stillResource(res)?.bytes ?? size) : 0
+        liveGain = a.mediaSubtypes.contains(.photoLive) ? size - (Transformer.stillResource(res)?.knownBytes ?? size) : 0
+        partial = res.contains { $0.knownBytes == nil } ? true : nil
         uti = res.first { $0.type == .photo || $0.type == .video }?.uniformTypeIdentifier
         edited = res.contains { $0.type == .adjustmentData }
         modified = a.modificationDate
@@ -70,10 +72,12 @@ struct Meta: Codable {
 extension PHAssetResource {
     /// Size without downloading the original. iOS 27 made it public (`dataSize`, nil when unknown);
     /// earlier systems only expose it through the "fileSize" key, which every one of them has.
-    var bytes: Int64 {
-        if #available(iOS 27, *) { return Int64(dataSize ?? 0) }
-        return (value(forKey: "fileSize") as? NSNumber)?.int64Value ?? 0
+    var knownBytes: Int64? {
+        let size: Int64? = if #available(iOS 27, *) { dataSize.map { Int64($0) } }
+            else { (value(forKey: "fileSize") as? NSNumber)?.int64Value }
+        return size.flatMap { $0 > 0 ? $0 : nil }
     }
+    var bytes: Int64 { knownBytes ?? 0 }
 }
 
 struct Filter {
@@ -149,6 +153,13 @@ struct Compression: Codable, Hashable {
     }
 }
 
+/// The new version of an original that is still to delete.
+struct Replacement: Codable, Equatable {
+    let id: String
+    let size: Int64
+    let modified: Date?             // the original's modification date when it was converted
+}
+
 struct Session: Codable, Identifiable {
     var id: Date { date }
     let date: Date
@@ -160,6 +171,7 @@ struct Report {
     var freed: Int64 = 0
     var count = 0
     var failures: [String] = []
+    var waiting = 0                 // originals only in iCloud, kept for when there is a connection
     var cancelled = false
 }
 
@@ -208,8 +220,8 @@ final class Library {
     private(set) var isLimited = false              // the user shares only a selection of the library
 
     /// Work of the current cleanup, saved after every item so an interrupted run can be finished later.
-    private(set) var pending: [String: Action] = Store.load("pending.plist") ?? [:]
-    private(set) var replaced: [String: Int64] = Store.load("replaced.plist") ?? [:]   // original → size of its replacement
+    private(set) var pending: [String: Action]
+    private(set) var replaced: [String: Replacement]        // by original
     private(set) var history: [Session] = Store.load("history.plist") ?? []
     var marked: Set<String> = Store.load("marked.plist") ?? [] { didSet { saveSoon() } }  // swiped left
     var kept: Set<String> = Store.load("kept.plist") ?? [] { didSet { saveSoon() } }      // swiped right
@@ -232,7 +244,8 @@ final class Library {
     private(set) var insights: [String: Insight] = [:]     // documents, dark and blurry photos
     private(set) var insightProgress: Double?
     private var insightTask: Task<Void, Never>?
-    private var analyzed: (items: Int, settings: SimilaritySettings)?  // what the current groups were computed from
+    private var analyzedOffline = false     // iCloud-only items may have been skipped
+    private var analyzed: (items: Set<String>, settings: SimilaritySettings)?  // what the current groups were computed from
 
     struct Busy {
         var title: String
@@ -243,10 +256,26 @@ final class Library {
     private(set) var busy: Busy?
     var report: Report?
     private var commitTask: Task<Void, Never>?
+    private var exportTask: Task<(files: Int, missing: Int, failed: [String]), Never>?
+    @ObservationIgnored private var step: UUID?     // the video being converted
     private var observer: ChangeObserver?
     private var rescan = false
 
+    private(set) var scans = 0
+    var scanned: Bool { scans > 0 }
     private var saveTask: Task<Void, Never>?
+
+    private init() {
+        let done: [String: Replacement] = Store.load("replacements.plist") ?? [:]
+        replaced = done
+        pending = Self.resumable(Store.load("pending.plist") ?? [:], replaced: done)
+    }
+
+    /// What an interrupted cleanup may finish later: conversions, and originals whose new version exists.
+    /// Plain deletes are forgotten, or an item rescued since could still go with the next cleanup.
+    nonisolated static func resumable(_ pending: [String: Action], replaced: [String: Replacement]) -> [String: Action] {
+        pending.filter { replaced[$0.key] != nil || $0.value != .delete }
+    }
 
     /// Saves shortly after the last change, so bursts of swipes write once.
     private func saveSoon() {
@@ -257,9 +286,15 @@ final class Library {
         }
     }
 
+    /// Originals that may go: the new version still exists, and the original wasn't edited since.
+    nonisolated static func replaceable(_ ids: [String], _ replaced: [String: Replacement],
+                                        alive: Set<String>, modified: [String: Date]) -> Set<String> {
+        Set(ids.filter { id in replaced[id].map { alive.contains($0.id) && $0.modified == modified[id] } ?? true })
+    }
+
     func persist() {
         Store.save(pending, "pending.plist")
-        Store.save(replaced, "replaced.plist")
+        Store.save(replaced, "replacements.plist")
         Store.save(history, "history.plist")
         Store.save(marked, "marked.plist")
         Store.save(kept, "kept.plist")
@@ -285,13 +320,17 @@ final class Library {
         bursts = Similarity.bursts(items)
         duplicates = duplicates?.compactMap { $0.pruned(to: assets) }
         series = series.compactMap { $0.pruned(to: assets) }
-        pending = pending.filter { assets[$0.key] != nil }
-        replaced = replaced.filter { assets[$0.key] != nil }
-        marked = marked.filter { assets[$0] != nil }
+        // Out of a limited selection isn't gone: full access brings it back.
+        if !isLimited && !assets.isEmpty {
+            pending = pending.filter { assets[$0.key] != nil }
+            replaced = replaced.filter { assets[$0.key] != nil }
+            marked = marked.filter { assets[$0] != nil }
+        }
         progress = nil
+        scans += 1
         if rescan { rescan = false; await scan(); return }
         // Re-group only when something it depends on changed: avoids a re-run (and a flicker) on every iCloud sync tick.
-        if analyzed?.items != items.count || analyzed?.settings != similarity { startSimilarAnalysis() }
+        if analyzed?.items != Set(byID.keys) || analyzed?.settings != similarity { startSimilarAnalysis() }
     }
 
     /// Albums that apps create to save media into; they don't make their items protected.
@@ -322,7 +361,7 @@ final class Library {
         items.reserveCapacity(fetch.count)
         fetch.enumerateObjects { a, i, _ in
             let id = a.localIdentifier
-            let m = cached[id].flatMap { $0.modified == a.modificationDate ? $0 : nil } ?? Meta(a)
+            let m = cached[id].flatMap { $0.modified == a.modificationDate && $0.size > 0 && $0.partial != true ? $0 : nil } ?? Meta(a)
             fresh[id] = m
             items.append(Item(a, m, inAlbum: inAlbum.contains(id), app: app[id]))
             assets[id] = a
@@ -338,7 +377,7 @@ final class Library {
     func gain(_ id: String, _ action: Action) -> Int64 {
         guard let i = byID[id] else { return 0 }
         switch action {
-        case .delete: return i.size - (replaced[id] ?? 0)
+        case .delete: return i.size - (replaced[id]?.size ?? 0)
         case .still: return i.liveGain
         case .compress(let c): return c.gain(i)
         }
@@ -377,6 +416,11 @@ final class Library {
         }
     }
 
+    /// Back online: items skipped by an offline analysis get their turn.
+    func connectionReturned() {
+        if analyzedOffline, Connection.isOnline, analysis == nil { startSimilarAnalysis(after: .seconds(2)) }
+    }
+
     private func analyzeSimilar() async {
         let run = UUID()
         analysisRun = run
@@ -386,6 +430,7 @@ final class Library {
         analysis = 0
         trace("similar: analyzing \(items.count) items, window \(similarity.window)s")
         let (items, assets, settings, cache) = (items, assets, similarity, prints ?? [:])
+        analyzedOffline = !Connection.isOnline
         let started = Date.now
         let (groups, newPrints) = await Similarity.analyze(items, assets, settings, cache: cache) { p in
             Task { @MainActor in
@@ -396,6 +441,7 @@ final class Library {
                 self.analysis = p
             }
         }
+        if !Connection.isOnline { analyzedOffline = true }      // lost on the way
         trace("similar: \(groups.map { "\($0.duplicates.count) duplicates, \($0.series.count) series" } ?? "cancelled"), \(newPrints.count) fingerprints")
         if analysisRun == run { analysis = nil }
         if newPrints.count != cache.count || groups != nil {
@@ -405,7 +451,7 @@ final class Library {
         if let groups {
             duplicates = groups.duplicates
             series = groups.series
-            analyzed = (items.count, settings)
+            analyzed = (Set(items.map(\.id)), settings)
             let pool = await Task.detached(priority: .utility) { Similarity.pairs(items, newPrints, settings) }.value
             if analysisRun == run { pairs = pool }
             startInsights()
@@ -470,25 +516,44 @@ final class Library {
 
     var isCommitting: Bool { commitTask != nil }
 
-    /// Runs a cleanup. With no actions, finishes the interrupted one.
+    /// Runs a cleanup, and only that. With no actions, finishes the interrupted one.
     func run(_ actions: [String: Action] = [:]) {
         guard commitTask == nil else { return }
-        pending.merge(actions) { _, new in new }
+        // An original whose new version already exists only has to go: converting it again would add a second copy.
+        for (id, action) in actions { pending[id] = replaced[id] == nil ? action : .delete }
         persist()
-        commitTask = Task { await commit(); commitTask = nil }
+        let scope = actions.isEmpty ? Set(pending.keys) : Set(actions.keys)
+        commitTask = Task {
+            await commit(scope)
+            commitTask = nil        // before the scan, or a cleanup started meanwhile would be ignored
+            await scan()
+        }
     }
 
-    func cancelCommit() { commitTask?.cancel() }
+    var canStop: Bool { commitTask != nil || exportTask != nil }
+
+    func stop() {
+        commitTask?.cancel()
+        exportTask?.cancel()
+    }
+
+    /// Forgets the interrupted cleanup; what was already converted stays next to its original.
+    func discardPending() {
+        guard commitTask == nil else { return }
+        pending = [:]
+        replaced = [:]
+        persist()
+    }
 
     /// 1. Transforms one by one (create + verify; the original then becomes a plain delete).
     /// 2. A single batched delete, so a single system confirmation.
     /// Pending work is saved after every item, so an interrupted run resumes where it stopped.
-    private func commit() async {
+    private func commit(_ scope: Set<String>) async {
         var report = Report()
         UIApplication.shared.isIdleTimerDisabled = true      // the work needs the app open
-        trace("commit: \(pending.count) pending")
+        trace("commit: \(scope.count) of \(pending.count) pending")
 
-        let transforms = pending.filter { $0.value != .delete }.map { ($0.key, $0.value) }
+        let transforms = pending.filter { scope.contains($0.key) && $0.value != .delete }.map { ($0.key, $0.value) }
         let photos = transforms.filter { assets[$0.0]?.mediaType == .image }
         let videos = transforms.filter { assets[$0.0]?.mediaType == .video }
         var done = 0
@@ -508,7 +573,7 @@ final class Library {
             await withTaskGroup(of: (String, Result<Transformer.Prepared, Error>).self) { group in
                 var queue = batch.compactMap { id, action in assets[id].map { (id, $0, action) } }[...]
                 func next() {
-                    guard let (id, asset, action) = queue.popFirst() else { return }
+                    guard !Task.isCancelled, let (id, asset, action) = queue.popFirst() else { return }
                     group.addTask { do { return (id, .success(try await Transformer.prepare(asset, action))) } catch { return (id, .failure(error)) } }
                 }
                 for _ in 0..<3 { next() }
@@ -518,6 +583,8 @@ final class Library {
                     case .failure(Transformer.Failure.noGain):
                         pending[id] = nil
                         report.failures.append("\(assets[id].map(Transformer.name) ?? id): no savings, skipped")
+                    case .failure(Transformer.Failure.offline): report.waiting += 1
+                    case .failure where Task.isCancelled: break
                     case .failure(let error):
                         trace("commit: \(id) failed: \(error)")
                         if case Transformer.Failure.incomplete = error { pending[id] = nil }   // same result next time
@@ -527,8 +594,9 @@ final class Library {
                 }
             }
             do {
+                let modified = Dictionary(uniqueKeysWithValues: prepared.map { ($0.original.localIdentifier, $0.original.modificationDate) })
                 for (id, created) in try await Transformer.create(prepared) {
-                    replaced[id] = created.size
+                    replaced[id] = Replacement(id: created.id, size: created.size, modified: modified[id] ?? nil)
                     pending[id] = .delete
                 }
             } catch {
@@ -547,20 +615,28 @@ final class Library {
             guard let asset = assets[id] else { pending[id] = nil; continue }
             let title = "Compressing video \(n + 1) of \(videos.count)", name = Transformer.name(asset)
             progress(title, detail: name, long: true)
+            let token = UUID()
+            step = token
             Transformer.onStep = { step, fraction in
                 Task { @MainActor in
+                    guard self.step == token else { return }        // a late callback must not bring the card back
                     progress(title, detail: "\(name) · \(step) \(fraction.formatted(.percent.precision(.fractionLength(0))))",
                              within: fraction * 0.9, long: true)
                 }
             }
-            defer { Transformer.onStep = nil }
+            defer { Transformer.onStep = nil; step = nil }
             do {
-                replaced[id] = try await Transformer.replace(asset, action).size
+                let created = try await Transformer.replace(asset, action)
+                replaced[id] = Replacement(id: created.id, size: created.size, modified: asset.modificationDate)
                 pending[id] = .delete
                 trace("commit: replaced \(Transformer.name(asset))")
             } catch Transformer.Failure.noGain {
                 pending[id] = nil
                 report.failures.append("\(Transformer.name(asset)): no savings, skipped")
+            } catch Transformer.Failure.offline {
+                report.waiting += 1
+            } catch where Task.isCancelled {
+                break
             } catch {
                 trace("commit: \(Transformer.name(asset)) failed: \(error)")
                 report.failures.append("\(Transformer.name(asset)): \(error.localizedDescription)")
@@ -569,30 +645,48 @@ final class Library {
             persist()
         }
 
-        let ids = pending.filter { $0.value == .delete }.map(\.key)
+        var ids = pending.filter { scope.contains($0.key) && $0.value == .delete }.map(\.key)
+        let stale = Set(ids).subtracting(stillReplaceable(ids))
+        if !stale.isEmpty {
+            for id in stale { pending[id] = nil; replaced[id] = nil }
+            ids.removeAll(where: stale.contains)
+            report.failures.append("\(stale.count) \(stale.count == 1 ? "original" : "originals") kept: edited since, or the new version is gone")
+        }
         if !ids.isEmpty && !Task.isCancelled {
             setBusy(0.97, "Deleting", detail: "Confirm in the iOS dialog")
             do {
                 let gone = try await delete(ids)
-                report.freed = gone.reduce(0) { $0 + (byID[$1]?.size ?? 0) - (replaced[$1] ?? 0) }
+                report.freed = gone.reduce(0) { $0 + (byID[$1]?.size ?? 0) - (replaced[$1]?.size ?? 0) }
                 report.count = gone.count
                 for id in gone { pending[id] = nil; replaced[id] = nil; marked.remove(id) }
-                history.insert(Session(date: .now, freed: report.freed, count: report.count), at: 0)
+                if !gone.isEmpty { history.insert(Session(date: .now, freed: report.freed, count: report.count), at: 0) }
             } catch let e as PHPhotosError where e.code == .userCancelled {
-                // Changed their mind: forget plain deletes, keep originals whose new version already exists.
                 report.cancelled = true
-                pending = pending.filter { replaced[$0.key] != nil }
             } catch {
                 trace("commit: delete failed: \(error)")
                 report.failures.append(error.localizedDescription)
             }
         }
-        report.cancelled = report.cancelled || Task.isCancelled
+        report.cancelled = report.count == 0 && (report.cancelled || Task.isCancelled)
+        pending = Self.resumable(pending, replaced: replaced)
         persist()
         UIApplication.shared.isIdleTimerDisabled = false
         busy = nil
         self.report = report
-        await scan()
+    }
+
+    private func stillReplaceable(_ ids: [String]) -> Set<String> {
+        guard ids.contains(where: { replaced[$0] != nil }) else { return Set(ids) }
+        let options = PHFetchOptions()
+        options.includeAllBurstAssets = true
+        options.includeHiddenAssets = true
+        var alive = Set<String>(), modified: [String: Date] = [:]
+        PHAsset.fetchAssets(withLocalIdentifiers: ids + ids.compactMap { replaced[$0]?.id }, options: options)
+            .enumerateObjects { a, _, _ in
+                alive.insert(a.localIdentifier)
+                modified[a.localIdentifier] = a.modificationDate
+            }
+        return Self.replaceable(ids, replaced, alive: alive, modified: modified)
     }
 
     private func delete(_ ids: [String]) async throws -> Set<String> {
@@ -606,27 +700,65 @@ final class Library {
     }
 
     /// Copies originals straight to a chosen folder (Files, external drive, NAS), no local staging.
-    func export(_ ids: [String], to folder: URL) async throws -> Int {
-        guard folder.startAccessingSecurityScopedResource() else { throw CocoaError(.fileWriteNoPermission) }
-        defer { folder.stopAccessingSecurityScopedResource(); busy = nil }
+    /// Items only in iCloud are skipped without a connection, and counted; a failed item doesn't stop the others.
+    func export(_ ids: [String], to folder: URL) async -> (files: Int, missing: Int, failed: [String])? {
+        guard busy == nil, commitTask == nil else { return nil }
+        let task = Task { await copy(ids, to: folder) }
+        exportTask = task
+        let result = await task.value
+        exportTask = nil
+        busy = nil
+        UIApplication.shared.isIdleTimerDisabled = false
+        if rescan { rescan = false; await scan() }
+        return result
+    }
+
+    private func copy(_ ids: [String], to folder: URL) async -> (files: Int, missing: Int, failed: [String]) {
+        guard folder.startAccessingSecurityScopedResource() else {
+            return (0, 0, [CocoaError(.fileWriteNoPermission).localizedDescription])
+        }
+        defer { folder.stopAccessingSecurityScopedResource() }
+        UIApplication.shared.isIdleTimerDisabled = true
         let skip: Set<PHAssetResourceType> = [.adjustmentData, .adjustmentBasePhoto, .adjustmentBaseVideo,
                                               .adjustmentBasePairedVideo, .photoProxy]
-        let options = PHAssetResourceRequestOptions()
-        options.isNetworkAccessAllowed = true
-        var count = 0
+        var files = 0, missing = 0, failed: [String] = []
         for (n, id) in ids.enumerated() {
-            setBusy(Double(n) / Double(ids.count), "Exporting \(n + 1) of \(ids.count)", long: true)
+            if Task.isCancelled { failed.append("\(ids.count - n) not copied, export stopped"); break }
+            let title = "Exporting \(n + 1) of \(ids.count)"
+            setBusy(Double(n) / Double(ids.count), title, long: true)
             guard let a = assets[id] else { continue }
-            for r in PHAssetResource.assetResources(for: a) where !skip.contains(r.type) {
-                var url = folder.appending(path: r.originalFilename)
-                if FileManager.default.fileExists(atPath: url.path()) {
-                    url = folder.appending(path: "\(id.prefix(8))-\(r.originalFilename)")
+            let token = UUID()
+            step = token
+            defer { step = nil }
+            do {
+                for r in PHAssetResource.assetResources(for: a) where !skip.contains(r.type) {
+                    try await Transformer.write(r, to: Self.free(r.originalFilename, id, in: folder)) { p in
+                        Task { @MainActor in
+                            guard self.step == token else { return }
+                            self.setBusy((Double(n) + p) / Double(ids.count), title,
+                                         detail: "Downloading from iCloud \(p.formatted(.percent.precision(.fractionLength(0))))", long: true)
+                        }
+                    }
+                    files += 1
                 }
-                try await PHAssetResourceManager.default().writeData(for: r, toFile: url, options: options)
-                count += 1
+            } catch Transformer.Failure.offline {
+                missing += 1
+            } catch where Task.isCancelled {
+                failed.append("\(ids.count - n) not copied, export stopped")
+                break
+            } catch {
+                failed.append("\(Transformer.name(a)): \(error.localizedDescription)")
             }
         }
-        return count
+        return (files, missing, failed)
+    }
+
+    /// A name not taken in the folder yet: an earlier export is never overwritten.
+    static func free(_ name: String, _ id: String, in folder: URL) -> URL {
+        let names = [name, "\(id.prefix(8))-\(name)"] + (2...999).map { "\(id.prefix(8))-\($0)-\(name)" }
+        let urls = names.lazy.map { folder.appending(path: $0) }
+        return urls.first { !FileManager.default.fileExists(atPath: $0.path(percentEncoded: false)) }
+            ?? folder.appending(path: "\(UUID().uuidString)-\(name)")
     }
 
     private func setBusy(_ p: Double, _ title: String, detail: String = "", long: Bool = false) {

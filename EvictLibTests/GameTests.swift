@@ -1,4 +1,5 @@
 import Foundation
+import Photos
 import Testing
 @testable import EvictLib
 
@@ -79,6 +80,51 @@ struct GameTests {
         #expect(d.keep("nope") == nil)
         d.skipGroup()
         #expect(d.pair == nil)
+    }
+
+    @Test func duelDeletesBoth() {
+        var d = Duel([["a", "b", "c", "d", "e"], ["x", "y", "z"], ["m", "n"]])
+        #expect(d.deleteBoth() == ["a", "b"])
+        #expect(d.pair! == ("c", "d"))
+        #expect(d.keep("d") == "c")
+        #expect(d.pair! == ("d", "e"))
+        #expect(d.deleteBoth() == ["d", "e"])       // the winner so far can go too
+        #expect(d.pair! == ("x", "y"))
+        #expect(d.deleteBoth() == ["x", "y"])       // z is left alone
+        #expect(d.pair! == ("m", "n"))
+        #expect(d.deleteBoth() == ["m", "n"])
+        #expect(d.pair == nil)
+        #expect(d.deleteBoth().isEmpty)
+    }
+
+    @Test func duelForgetsPhotosDeletedElsewhere() {
+        var d = Duel([["a", "b", "c"], ["x", "y"], ["m", "n"]])
+        #expect(d.keep("b") == "a")
+        d.prune { $0 != "a" }                       // already judged: still b against c
+        #expect(d.pair! == ("b", "c"))
+        d.prune { !["a", "b", "x"].contains($0) }   // c and y are alone: nothing left to compare them with
+        #expect(d.pair! == ("m", "n"))
+        d.prune { _ in false }
+        #expect(d.pair == nil)
+    }
+
+    @Test func interruptedCleanupForgetsPlainDeletes() {
+        let left = Library.resumable(["plain": .delete, "replaced": .delete, "waiting": .still], replaced: ["replaced": Replacement(id: "new", size: 1, modified: nil)])
+        #expect(left == ["replaced": .delete, "waiting": .still])
+    }
+
+    @Test func originalsOnlyGoWhileTheirNewVersionExists() {
+        let t = Date(timeIntervalSince1970: 0)
+        let replaced = ["ok": Replacement(id: "ok2", size: 1, modified: t), "orphan": Replacement(id: "gone", size: 1, modified: t),
+                        "edited": Replacement(id: "edited2", size: 1, modified: t)]
+        let safe = Library.replaceable(["ok", "orphan", "edited", "plain"], replaced, alive: ["ok2", "edited2"],
+                                       modified: ["ok": t, "orphan": t, "edited": t.addingTimeInterval(9)])
+        #expect(safe == ["ok", "plain"])
+    }
+
+    @Test func aGroupAlwaysKeepsOne() {
+        let c = Cluster(id: "a", members: ["a", "b", "c"], keep: ["a"], similarity: 1)
+        #expect(c.pruned(to: ["b": PHAsset(), "c": PHAsset()])?.keep == ["b"])
     }
 
     @Test func duelsSkipSortedItemsAndLeadWithTheBigStakes() {

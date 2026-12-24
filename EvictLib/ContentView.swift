@@ -77,6 +77,7 @@ struct RootView: View {
         .task { if library.items.isEmpty { await library.scan() } }
         // A game opened from a notification shows in the Play tab.
         .onAppear { if !games.path.isEmpty { tab = 2 } }
+        .onChange(of: Connection.shared.online) { if Connection.shared.online { library.connectionReturned() } }
         .onChange(of: games.path) { if !games.path.isEmpty { tab = 2 } }
         .overlay {
             if let p = library.progress, library.items.isEmpty {
@@ -84,7 +85,7 @@ struct RootView: View {
             } else if let busy = library.busy {
                 ZStack {
                     Color.black.opacity(0.25).ignoresSafeArea()
-                    BusyCard(busy: busy, canStop: library.isCommitting) { library.cancelCommit() }
+                    BusyCard(busy: busy, canStop: library.canStop) { library.stop() }
                 }
                 .transition(.opacity)
             }
@@ -111,15 +112,21 @@ struct RootView: View {
 
     private func title(_ r: Report?) -> String {
         guard let r else { return "" }
-        return r.cancelled ? "Nothing Deleted" : "\(r.freed.fileSize) Freed"
+        if r.cancelled { return "Nothing Deleted" }
+        if r.count == 0 { return r.waiting > 0 ? "Couldn't Reach iCloud" : "Nothing Changed" }
+        return "\(r.freed.fileSize) Freed"
     }
 
     private func message(_ r: Report?) -> String {
         guard let r else { return "" }
         var lines: [String] = []
-        if r.cancelled { lines.append("New versions already created were kept. You can finish from the Clean tab.") }
+        if r.cancelled && !library.pending.isEmpty { lines.append("What is already converted was kept. Tap Finish Previous Cleanup in the Clean tab to continue.") }
         if r.count > 0 { lines.append("Items are in Recently Deleted for 30 days. Empty it in Photos to free the space now.") }
-        lines += r.failures
+        if r.waiting > 0 {
+            lines.append("\(r.waiting) \(r.waiting == 1 ? "original is" : "originals are") only in iCloud and \(r.waiting == 1 ? "was" : "were") left untouched. Once iCloud is reachable, tap Finish Previous Cleanup in the Clean tab.")
+        }
+        lines += r.failures.prefix(5)
+        if r.failures.count > 5 { lines.append("And \(r.failures.count - 5) more.") }
         return lines.joined(separator: "\n")
     }
 }
@@ -175,6 +182,8 @@ struct HomeView: View {
     @Environment(Library.self) private var library
     @State private var showHistory = false
     @State private var showReminders = false
+    @State private var reviewing = false
+    @State private var finishing = false
 
     var body: some View {
         let items = library.items
@@ -210,6 +219,13 @@ struct HomeView: View {
         }
         .sheet(isPresented: $showHistory) { NavigationStack { HistoryView() } }
         .sheet(isPresented: $showReminders) { RemindersForm() }
+        .sheet(isPresented: $reviewing) { MarkedReview() }
+        .confirmationDialog("Finish the previous cleanup?", isPresented: $finishing, titleVisibility: .visible) {
+            Button("Finish \(library.pending.count) \(library.pending.count == 1 ? "Item" : "Items")") { library.run() }
+            Button("Forget It", role: .destructive) { library.discardPending() }
+        } message: {
+            Text("If you forget it, nothing more is converted or deleted. Items already converted stay in both versions.")
+        }
         .refreshable { await library.scan() }
     }
 
@@ -223,10 +239,19 @@ struct HomeView: View {
             Text("Recommendations").font(.headline).padding(.leading, 4)
             VStack(spacing: 0) {
                 if !library.pending.isEmpty && !library.isCommitting {
-                    Button { library.run() } label: {
+                    Button { finishing = true } label: {
                         row("Finish Previous Cleanup", "\(library.pending.count) items left", icon: "arrow.clockwise",
                             color: .gray, savings: nil)
                     }
+                    divider
+                }
+                let marked = library.marked.compactMap { library.byID[$0] }
+                if !marked.isEmpty {
+                    Button { reviewing = true } label: {
+                        row("Marked to Delete", "\(marked.count) \(marked.count == 1 ? "item" : "items") from Swipe and Play", icon: "trash.fill",
+                            color: .red, savings: marked.totalSize)
+                    }
+                    .buttonStyle(.plain)
                     divider
                 }
                 link("Largest Items", "Top 50, biggest first", icon: "scalemass", color: .blue, savings: top) { WeightList() }
@@ -532,8 +557,11 @@ struct ActionBar: View {
         .fileImporter(isPresented: $exporting, allowedContentTypes: [.folder]) { result in
             guard case .success(let folder) = result else { return }
             Task {
-                do { exportResult = "Copied \(try await library.export(deletes, to: folder)) files to \(folder.lastPathComponent)." }
-                catch { exportResult = "Export stopped: \(error.localizedDescription)" }
+                if let (files, missing, failed) = await library.export(deletes, to: folder) {
+                    exportResult = "Copied \(files) \(files == 1 ? "file" : "files") to \(folder.lastPathComponent)."
+                        + (missing == 0 ? "" : "\n\n\(missing) \(missing == 1 ? "item is" : "items are") only in iCloud and could not be fully copied. Connect to the internet and export again before deleting.")
+                        + (failed.isEmpty ? "" : "\n\nNot copied:\n" + failed.prefix(5).joined(separator: "\n"))
+                }
             }
         }
         .alert("Export", isPresented: Binding(get: { exportResult != nil }, set: { if !$0 { exportResult = nil } })) {
@@ -673,7 +701,8 @@ struct PlayerView: View {
                     LivePhotoView(livePhoto: live)
                 } else if failed {
                     ContentUnavailableView("Can't Play", systemImage: "exclamationmark.triangle",
-                                           description: Text("The video couldn't be loaded from iCloud."))
+                                           description: Text(Connection.isOnline ? "It couldn't be loaded from iCloud."
+                                                             : "It is only in iCloud. Connect to the internet to play it."))
                         .foregroundStyle(.white)
                 } else if let download {
                     ProgressView("Downloading from iCloud… \(Int(download * 100))%", value: download)
@@ -688,11 +717,12 @@ struct PlayerView: View {
             .toolbarBackground(.hidden, for: .navigationBar)
         }
         .environment(\.colorScheme, .dark)     // video always plays on black, like Photos
-        .task { await load() }
+        .task(id: Connection.shared.online) { if player == nil && live == nil { await load() } }
         .onDisappear { player?.pause() }
     }
 
     private func load() async {
+        failed = false
         trace("player: loading \(asset.localIdentifier), video \(asset.mediaType == .video)")
         let onProgress: (Double) -> Void = { p in
             Task { @MainActor in
@@ -700,34 +730,39 @@ struct PlayerView: View {
                 download = p
             }
         }
-        if asset.mediaType == .video {
-            let o = PHVideoRequestOptions()
-            o.isNetworkAccessAllowed = true
-            o.deliveryMode = .automatic
-            o.progressHandler = { p, error, _, _ in
-                if let error { trace("player: download error \(error)") }
-                onProgress(p)
-            }
-            let item = await withCheckedContinuation { (c: CheckedContinuation<AVPlayerItem?, Never>) in
-                PHImageManager.default().requestPlayerItem(forVideo: asset, options: o) { item, info in
-                    trace("player: item \(item != nil), info \(info ?? [:])")
-                    c.resume(returning: item)
+        let online = Connection.isOnline, stall = online ? Transformer.stall : nil
+        do {
+            if asset.mediaType == .video {
+                let item: AVPlayerItem = try await Cloud.request(stall: stall) { moved, finish in
+                    let o = PHVideoRequestOptions()
+                    o.isNetworkAccessAllowed = online
+                    o.deliveryMode = .automatic
+                    o.progressHandler = { p, _, _, _ in moved(p); onProgress(p) }
+                    let id = PHImageManager.default().requestPlayerItem(forVideo: asset, options: o) { item, info in
+                        finish(item.map { .success($0) } ?? .failure(info?[PHImageErrorKey] as? Error ?? Transformer.Failure.noResource))
+                    }
+                    return { PHImageManager.default().cancelImageRequest(id) }
+                }
+                let p = AVPlayer(playerItem: item)
+                player = p
+                p.play()
+            } else {
+                live = try await Cloud.request(stall: stall) { moved, finish in
+                    let o = PHLivePhotoRequestOptions()
+                    o.isNetworkAccessAllowed = online
+                    o.deliveryMode = .highQualityFormat
+                    o.progressHandler = { p, _, _, _ in moved(p); onProgress(p) }
+                    let id = PHImageManager.default().requestLivePhoto(for: asset, targetSize: PHImageManagerMaximumSize,
+                                                                       contentMode: .aspectFit, options: o) { photo, info in
+                        finish(photo.map { .success($0) } ?? .failure(info?[PHImageErrorKey] as? Error ?? Transformer.Failure.noResource))
+                    }
+                    return { PHImageManager.default().cancelImageRequest(id) }
                 }
             }
-            guard let item else { failed = true; return }
-            let p = AVPlayer(playerItem: item)
-            player = p
-            p.play()
-        } else {
-            let o = PHLivePhotoRequestOptions()
-            o.isNetworkAccessAllowed = true
-            o.deliveryMode = .highQualityFormat
-            o.progressHandler = { p, _, _, _ in onProgress(p) }
-            PHImageManager.default().requestLivePhoto(for: asset, targetSize: PHImageManagerMaximumSize,
-                                                      contentMode: .aspectFit, options: o) { photo, info in
-                trace("player: live \(photo != nil), info \(info ?? [:])")
-                if let photo { live = photo } else { failed = true }
-            }
+        } catch is CancellationError {
+        } catch {
+            trace("player: failed: \(error)")
+            failed = true
         }
     }
 }

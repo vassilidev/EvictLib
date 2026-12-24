@@ -16,12 +16,13 @@ final class Unchecked<T>: @unchecked Sendable {
 /// and only then delete the original, inside the basket's batched delete.
 enum Transformer {
     enum Failure: LocalizedError {
-        case noResource, noGain, verify, export(String), incomplete([String])
+        case noResource, noGain, verify, offline, export(String), incomplete([String])
         var errorDescription: String? {
             switch self {
             case .noResource: "resource not found"
             case .noGain: "no savings"
             case .verify: "new item failed verification"
+            case .offline: "only in iCloud, needs an internet connection"
             case .export(let m): "export: \(m)"
             case .incomplete(let lost): "kept as is, the new version would lose \(lost.joined(separator: ", "))"
             }
@@ -52,21 +53,29 @@ enum Transformer {
     /// Creates the replacement (date, location, favorite, hidden, albums, caption, rating, file metadata), verifies it, returns its id and size.
     static func replace(_ asset: PHAsset, _ action: Action, requireGain: Bool = true) async throws -> (id: String, size: Int64) {
         let p = try await prepare(asset, action, requireGain: requireGain)
-        guard let created = try await create([p])[asset.localIdentifier] else { throw Failure.verify }
-        return created
+        do {
+            guard let created = try await create([p])[asset.localIdentifier] else { throw Failure.verify }
+            return created
+        } catch {
+            try? FileManager.default.removeItem(at: p.file)
+            throw error
+        }
     }
 
     /// Renders and verifies the replacement file (size, savings, duration) without touching the library.
     static func prepare(_ asset: PHAsset, _ action: Action, requireGain: Bool = true) async throws -> Prepared {
+        // A RAW + JPEG pair is one asset: the new file would only hold the JPEG.
+        guard !PHAssetResource.assetResources(for: asset).contains(where: { $0.type == .alternatePhoto }) else {
+            throw Failure.incomplete(["RAW"])
+        }
         let (file, type) = try await render(asset, action)
+        var verified = false
+        defer { if !verified { try? FileManager.default.removeItem(at: file) } }
         let fileBytes = (try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
         let resources = PHAssetResource.assetResources(for: asset)
         let original = resources.reduce(0) { $0 + $1.bytes }
         guard fileBytes > 0 else { throw Failure.verify }
-        if requireGain, case .compress = action, fileBytes > original * 9 / 10 {
-            try? FileManager.default.removeItem(at: file)
-            throw Failure.noGain
-        }
+        if requireGain, case .compress = action, fileBytes > original * 9 / 10 { throw Failure.noGain }
         if type == .video {
             // Same duration, except slow-mo brought back to normal speed (shorter by design).
             let d = try await AVURLAsset(url: file).load(.duration).seconds
@@ -84,6 +93,11 @@ enum Transformer {
             p.caption = asset.extendedMetadata.caption
             p.rating = asset.rating.rawValue
         }
+        if let date = asset.creationDate {
+            try? FileManager.default.setAttributes([.creationDate: date, .modificationDate: date],
+                                                   ofItemAtPath: file.path(percentEncoded: false))
+        }
+        verified = true
         return p
     }
 
@@ -142,17 +156,56 @@ enum Transformer {
             guard let r = stillResource(PHAssetResource.assetResources(for: asset)) else { throw Failure.noResource }
             let src = try await download(r)
             defer { try? FileManager.default.removeItem(at: src) }
-            return (try heic(src, maxSide: c.photoMaxSide), .photo)
+            return (try heic(src, maxSide: c.photoMaxSide, date: asset.creationDate), .photo)
         }
     }
 
     static func download(_ r: PHAssetResource) async throws -> URL {
         let url = URL.temporaryDirectory.appending(path: UUID().uuidString + "-" + r.originalFilename)
-        let o = PHAssetResourceRequestOptions()
-        o.isNetworkAccessAllowed = true
-        try await PHAssetResourceManager.default().writeData(for: r, toFile: url, options: o)
+        try await write(r, to: url)
         return url
     }
+
+    /// Copies a resource to a file: from the device when it is there, from iCloud otherwise.
+    /// Nothing is left behind on failure.
+    static func write(_ r: PHAssetResource, to url: URL, progress: ((Double) -> Void)? = nil) async throws {
+        do {
+            let o = PHAssetResourceRequestOptions()
+            o.isNetworkAccessAllowed = false
+            return try await PHAssetResourceManager.default().writeData(for: r, toFile: url, options: o)
+        } catch {
+            try? FileManager.default.removeItem(at: url)
+            try Task.checkCancellation()
+            guard Connection.isOnline else { throw Cloud.needsNetwork(error) ? Failure.offline : error }
+        }
+        do { try await fetch(r, to: url, progress: progress) } catch {
+            try? FileManager.default.removeItem(at: url)
+            throw Cloud.needsNetwork(error) ? Failure.offline : error
+        }
+    }
+
+    private static func fetch(_ r: PHAssetResource, to url: URL, progress: ((Double) -> Void)?) async throws {
+        try Data().write(to: url)
+        let handle = try FileHandle(forWritingTo: url)
+        defer { try? handle.close() }
+        let failed = Unchecked<Error?>(nil)
+        try await Cloud.request(stall: stall) { moved, finish in
+            let o = PHAssetResourceRequestOptions()
+            o.isNetworkAccessAllowed = true
+            o.progressHandler = { moved($0); progress?($0) }
+            let id = PHAssetResourceManager.default().requestData(for: r, options: o) { chunk in
+                moved(0)
+                guard failed.value == nil else { return }
+                do { try handle.write(contentsOf: chunk) } catch { failed.value = error }
+            } completionHandler: { error in
+                finish((error ?? failed.value).map { .failure($0) } ?? .success(()))
+            }
+            return { PHAssetResourceManager.default().cancelDataRequest(id) }
+        }
+    }
+
+    /// How long an iCloud download may stay silent before it counts as offline.
+    static let stall: TimeInterval = 45
 
     // MARK: Photos → HEIC (JPEG, PNG, ProRAW/DNG)
 
@@ -170,12 +223,13 @@ enum Transformer {
                                 kCGImageAuxiliaryDataTypeSemanticSegmentationGlassesMatte,
                                 kCGImageAuxiliaryDataTypeSemanticSegmentationSkyMatte]
 
-    static func heic(_ src: URL, maxSide: Int?) throws -> URL {
+    static func heic(_ src: URL, maxSide: Int?, date: Date? = nil) throws -> URL {
         guard let source = CGImageSourceCreateWithURL(src as CFURL, nil) else { throw Failure.noResource }
         let dst = URL.temporaryDirectory.appending(path: UUID().uuidString + ".heic")
         guard let dest = CGImageDestinationCreateWithURL(dst as CFURL, UTType.heic.identifier as CFString, 1, nil) else {
             throw Failure.export("HEIC unavailable")
         }
+        let exif = correctedDate(source, date)
         let isRAW = (CGImageSourceGetType(source) as String?).flatMap { UTType($0) }?.conforms(to: .rawImage) == true
         let raw = isRAW ? CIRAWFilter(imageURL: src) : nil
         if let raw {
@@ -186,6 +240,10 @@ enum Transformer {
             guard let image = raw.outputImage.flatMap({ CIContext().createCGImage($0, from: $0.extent) }) else {
                 throw Failure.noResource
             }
+            if let exif {
+                props[kCGImagePropertyExifDictionary] = (props[kCGImagePropertyExifDictionary] as? [CFString: Any] ?? [:])
+                    .merging(exif) { $1 }
+            }
             props[kCGImagePropertyOrientation] = 1      // RAW render is already upright
             props[kCGImageDestinationLossyCompressionQuality] = 0.8
             CGImageDestinationAddImage(dest, image, props as CFDictionary)   // EXIF, GPS, TIFF carried over
@@ -195,6 +253,7 @@ enum Transformer {
             var options: [CFString: Any] = [kCGImageDestinationLossyCompressionQuality: 0.8,
                                             kCGImageDestinationPreserveGainMap: true]
             if let maxSide { options[kCGImageDestinationImageMaxPixelSize] = maxSide }
+            if let exif { options[kCGImagePropertyExifDictionary] = exif }
             CGImageDestinationAddImageFromSource(dest, source, 0, options as CFDictionary)
             for type in auxiliaryData {
                 if let info = CGImageSourceCopyAuxiliaryDataInfoAtIndex(source, 0, type) {
@@ -218,6 +277,36 @@ enum Transformer {
         return dst
     }
 
+    /// Photos also orders the library by the date inside the file, whatever creation date it is given.
+    /// A file without one (screenshots, images from apps), or whose date was corrected in Photos, gets the library's.
+    static func correctedDate(_ source: CGImageSource, _ date: Date?) -> [CFString: Any]? {
+        let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] ?? [:]
+        let exif = props[kCGImagePropertyExifDictionary] as? [CFString: Any] ?? [:]
+        guard let date else { return nil }
+        if let text = exif[kCGImagePropertyExifDateTimeOriginal] as? String {
+            // Without an offset the time zone is unknown, so only a gap no time zone explains counts.
+            let offset = exif[kCGImagePropertyExifOffsetTimeOriginal] as? String
+            let f = formatter(offset == nil ? "yyyy:MM:dd HH:mm:ss" : "yyyy:MM:dd HH:mm:ssxxx")
+            guard let written = f.date(from: text + (offset ?? "")),
+                  abs(written.timeIntervalSince(date)) > (offset == nil ? 26 * 3600 : 2) else { return nil }
+        }
+        return [kCGImagePropertyExifDateTimeOriginal: stamp(date, "yyyy:MM:dd HH:mm:ss"),
+                kCGImagePropertyExifDateTimeDigitized: stamp(date, "yyyy:MM:dd HH:mm:ss"),
+                kCGImagePropertyExifOffsetTimeOriginal: stamp(date, "xxx"),
+                kCGImagePropertyExifOffsetTimeDigitized: stamp(date, "xxx")]
+    }
+
+    private static func stamp(_ date: Date, _ format: String) -> String {
+        formatter(format).string(from: date)
+    }
+
+    private static func formatter(_ format: String) -> DateFormatter {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = format
+        return f
+    }
+
     /// Readable names of the metadata blocks and auxiliary images a photo file holds.
     static func parts(_ source: CGImageSource, auxiliary: Bool) -> Set<String> {
         let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] ?? [:]
@@ -238,18 +327,57 @@ enum Transformer {
     /// Progress of the long steps (iCloud download, encoding) while a cleanup runs: step name and fraction.
     static var onStep: ((_ step: String, _ fraction: Double) -> Void)?
 
+    /// The full-quality video: from the device when it is there, from iCloud otherwise.
     static func avAsset(_ a: PHAsset, original: Bool, progress: ((Double) -> Void)? = nil) async throws -> AVAsset {
-        let o = PHVideoRequestOptions()
-        o.isNetworkAccessAllowed = true
-        o.deliveryMode = .highQualityFormat
-        o.version = original ? .original : .current
-        if let progress { o.progressHandler = { p, _, _, _ in progress(p) } }
-        return try await withCheckedThrowingContinuation { c in
-            PHImageManager.default().requestAVAsset(forVideo: a, options: o) { av, _, info in
-                if let av { c.resume(returning: av) }
-                else { c.resume(throwing: (info?[PHImageErrorKey] as? Error) ?? Failure.noResource) }
-            }
+        do {
+            let local = try await request(a, original: original, network: false)
+            if await isComplete(local, a, original: original) { return local }
+        } catch {
+            try Task.checkCancellation()
+            guard Connection.isOnline || Cloud.needsNetwork(error) else { throw error }
         }
+        try Task.checkCancellation()
+        guard Connection.isOnline else { throw Failure.offline }
+        do { return try await request(a, original: original, network: true, progress: progress) }
+        catch { throw Cloud.needsNetwork(error) ? Failure.offline : error }
+    }
+
+    /// Any version, for a few small frames: never downloads the full video.
+    static func smallVideo(_ a: PHAsset) async throws -> AVAsset {
+        if let local = try? await request(a, original: false, network: false, quality: .automatic) { return local }
+        guard Connection.isGenerous else { throw Failure.offline }
+        return try await request(a, original: false, network: true, quality: .fastFormat)
+    }
+
+    private static func request(_ a: PHAsset, original: Bool, network: Bool,
+                                quality: PHVideoRequestOptionsDeliveryMode = .highQualityFormat,
+                                progress: ((Double) -> Void)? = nil) async throws -> AVAsset {
+        try await Cloud.request(stall: network ? stall : nil) { moved, finish in
+            let o = PHVideoRequestOptions()
+            o.isNetworkAccessAllowed = network
+            o.deliveryMode = quality
+            o.version = original ? .original : .current
+            o.progressHandler = { p, _, _, _ in moved(p); progress?(p) }
+            let id = PHImageManager.default().requestAVAsset(forVideo: a, options: o) { av, _, info in
+                if let av { return finish(.success(av)) }
+                let error = info?[PHImageErrorKey] as? Error
+                let inCloud = (info?[PHImageResultIsInCloudKey] as? Bool) == true
+                finish(.failure(!network && inCloud ? Failure.offline : error ?? Failure.noResource))
+            }
+            return { PHImageManager.default().cancelImageRequest(id) }
+        }
+    }
+
+    /// With optimized storage the iPhone may only hold a small version, which must never replace the original.
+    private static func isComplete(_ av: AVAsset, _ a: PHAsset, original: Bool) async -> Bool {
+        guard let track = try? await av.loadTracks(withMediaType: .video).first,
+              let size = try? await track.load(.naturalSize) else { return false }
+        if max(size.width, size.height) < 0.9 * CGFloat(max(a.pixelWidth, a.pixelHeight)) { return false }
+        guard original || !a.hasAdjustments, let url = (av as? AVURLAsset)?.url,
+              let bytes = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize else { return true }
+        // Unknown size: let the full-quality request decide.
+        guard let expected = PHAssetResource.assetResources(for: a).first(where: { $0.type == .video })?.knownBytes else { return false }
+        return Int64(bytes) >= expected * 9 / 10
     }
 
     static func compressVideo(_ asset: PHAsset, _ c: Compression) async throws -> URL {
@@ -271,7 +399,11 @@ enum Transformer {
                 try? await Task.sleep(for: .milliseconds(500))
             }
         }
-        defer { poll.cancel() }
+        var exported = false
+        defer {
+            poll.cancel()
+            if !exported { try? FileManager.default.removeItem(at: url) }
+        }
         try await withTaskCancellationHandler {
             if #available(iOS 18, *) {
                 try await s.export(to: url, as: .mov)
@@ -282,16 +414,29 @@ enum Transformer {
                 if let e = s.error { throw e }
             }
         } onCancel: { session.value.cancelExport() }
+        let (before, after) = (try await av.load(.duration).seconds, try await AVURLAsset(url: url).load(.duration).seconds)
+        guard abs(before - after) < 1 else { throw Failure.verify }
+        exported = true
         return url
     }
 
     /// The file's metadata (capture date and time zone, place, camera, lens, software).
     /// Slow-mo and edited videos come as a render without it: it is read from the original then.
     static func metadata(_ asset: PHAsset, _ av: AVAsset) async throws -> [AVMetadataItem] {
-        guard av is AVURLAsset, !asset.hasAdjustments else {
-            return try await avAsset(asset, original: true).load(.metadata)
+        let source = av is AVURLAsset && !asset.hasAdjustments ? av : try await avAsset(asset, original: true)
+        let items = try await source.load(.metadata)
+        // Videos from apps and screen recordings only have the container's date, which the export resets to now,
+        // and Photos orders the library by the date inside the file.
+        guard let date = asset.creationDate else { return items }
+        if let written = items.first(where: { $0.identifier == .quickTimeMetadataCreationDate }) {
+            // Same moment, or unreadable: kept as is, with its own time zone.
+            guard let d = try? await written.load(.dateValue), abs(d.timeIntervalSince(date)) > 2 else { return items }
         }
-        return try await av.load(.metadata)
+        let item = AVMutableMetadataItem()
+        item.identifier = .quickTimeMetadataCreationDate
+        item.dataType = kCMMetadataBaseDataType_UTF8 as String
+        item.value = stamp(date, "yyyy-MM-dd'T'HH:mm:ssxx") as NSString
+        return items.filter { $0.identifier != .quickTimeMetadataCreationDate } + [item]
     }
 
     /// Scales down to the target short side (keeping orientation) and caps the frame rate if asked.
@@ -342,6 +487,6 @@ enum Transformer {
                                                         kCGImageSourceThumbnailMaxPixelSize: 1200,
                                                         kCGImageSourceCreateThumbnailWithTransform: true] as CFDictionary)
         }
-        return (await Similarity.image(asset, side: 1200, network: true), after, size)
+        return (await Similarity.image(asset, side: 1200, network: Connection.isOnline), after, size)
     }
 }

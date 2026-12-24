@@ -152,6 +152,24 @@ struct Duel: Equatable {
 
     mutating func keepBoth() { if pair != nil { advance() } }
 
+    /// Drops both sides. Two photos left meet each other; one left alone was never judged, so it stays unsorted.
+    mutating func deleteBoth() -> [String] {
+        guard let (a, b) = pair else { return [] }
+        champion = challenger + 1
+        challenger = champion + 1
+        if challenger >= groups[group].count { skipGroup() }
+        return [a, b]
+    }
+
+    /// Leaves out photos deleted elsewhere: keeping one of those would delete its only remaining copy.
+    mutating func prune(_ exists: (String) -> Bool) {
+        guard group < groups.count, !groups[group...].joined().allSatisfy(exists) else { return }
+        let current = [groups[group][champion]] + groups[group][challenger...]
+        groups = groups[..<group] + ([current] + groups[(group + 1)...]).map { $0.filter(exists) }.filter { $0.count > 1 }
+        champion = 0
+        challenger = 1
+    }
+
     mutating func skipGroup() {
         guard group < groups.count else { return }
         group += 1
